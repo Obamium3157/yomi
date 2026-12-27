@@ -28,7 +28,7 @@ The user's current instructions and agreed scope take precedence over generic sk
 
 ## Implementation conventions
 
-- Read the project-local [coding skill](skills/coding.md) before implementing or reviewing code. Follow its single-purpose function, purity, explicit-effect, and idiomatic Go requirements, including the implementation → alternatives → decision report for every new or substantially changed impure function.
+- Read the project-local [coding skill](skills/coding.md) before implementing or reviewing code. Follow its meaningful local decomposition, purity, explicit-effect, and idiomatic Go requirements. Report significant new or changed effect, ownership, transaction, or resource-lifecycle decisions using implementation → alternatives → decision; routine impure functions and local helper extraction do not require individual reports.
 - Follow the stack in [technical decisions](docs/technical-decisions.md#selected-implementation-choices) and module boundaries in [architecture](docs/architecture.md#module-boundaries). Preserve the Go module name `yomi`; avoid interfaces or layers without a concrete purpose.
 - Propagate request contexts and cancellation through backend I/O. Handle and wrap errors with useful internal context; return safe, actionable client errors without leaking SQL, secrets, or stack traces.
 - Use parameterized SQL, explicit migration files, and transactions for family-status changes and other multi-record invariants. Test migrations against a disposable database, never personal data.
@@ -52,6 +52,7 @@ Read [docs/frontend-design.md](docs/frontend-design.md) and the project-local [s
 
 ## Verification and completion
 
+- Before finishing, review the changed diff separately for readability. Follow the relevant local code references in the coding skill; separate setup from execution, registration from implementation, and test scenarios from supporting mechanics. Passing checks and `gofmt` are necessary but not sufficient; a concise summary is not a request for compressed code. Keep this pass within the task's scope and rerun affected checks if code changes.
 - For a bug fix, add a focused regression test demonstrating the failure where feasible. Explain any gap rather than weakening assertions or deleting coverage to make a check pass.
 - Test affected domain logic and failure cases. Add database integration tests for transaction/constraint behavior and browser tests for actual selection, panel transitions, and TBRL; unit tests or screenshots alone do not prove these interactions work.
 - Keep timing-dependent tests deterministic: control clocks/events for visibility, idle periods, deduplication, and weekly boundaries instead of depending on long real-time waits.

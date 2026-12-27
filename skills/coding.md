@@ -1,11 +1,11 @@
 ---
 name: maintainable-code
-description: Use when implementing or reviewing Yomi code. Follow readable, idiomatic Go style, single-purpose functions, pure computation with explicit effect boundaries, justified impurity, minimal abstractions, and behavior-focused tests. Apply the TypeScript guidance when frontend code exists without introducing tooling or infrastructure in advance.
+description: Use when implementing or reviewing Yomi code. Follow readable, idiomatic Go style, meaningful local decomposition, pure computation with explicit effect boundaries, minimal architectural layers, and scenario-focused tests. Review readability separately from technical verification. Apply the TypeScript guidance when frontend code exists without introducing tooling or infrastructure in advance.
 ---
 
 # Maintainable Code for Yomi
 
-Write direct, readable code for the current task. Every additional type, helper, layer, dependency, and configuration option must have a concrete responsibility that justifies its complexity.
+Write direct, readable code for the current task. Use named operations to make intent visible and keep technical details out of the reader's way. Additional architectural layers, dependencies, and configuration options need a current responsibility; useful local decomposition does not require architectural justification or multiple callers.
 
 Prefer the simplest correct implementation that a reviewer can follow locally. Readability comes from clear intent, cohesive operations, and explicit contracts, not from minimizing function length or maximizing the number of named steps.
 
@@ -70,7 +70,7 @@ server := &http.Server{
 - Short names such as `ctx`, `err`, `r`, `w`, and `tx` are appropriate in a small, clear scope. Wider scopes need names that explain what a value represents.
 - Keep packages cohesive around an actual responsibility. Avoid catch-all `utils`, `common`, `helpers`, or `constants` packages.
 - Export only what a real caller outside the package needs. Do not expose implementation details for hypothetical reuse.
-- Keep functions focused, but do not split a cohesive algorithm into tiny forwarding helpers merely to shorten it. Extract meaningful operations, not arbitrary line ranges.
+- Give independently meaningful steps names so their callers express intent rather than implementation details. Reuse is one reason to extract a function, not a prerequisite.
 - Keep related code together; neither one file per type nor a single giant file is a goal.
 - Comments explain contracts, reasons, constraints, and non-obvious behavior. Do not narrate assignments or attach boilerplate descriptions to every private function.
 - Prefer a clearer name or simpler code over a comment explaining an obscure implementation. Document exported contracts where needed, keep comments accurate, and remove obsolete commented-out code rather than preserving dead implementations.
@@ -80,8 +80,10 @@ server := &http.Server{
 
 - Each function performs one discrete, cohesive task that its name can describe precisely. Do not combine independent computation, persistence, notification, and HTTP presentation responsibilities in one implementation.
 - Coordinating a coherent application operation is itself one task. Input checks, error handling, and cleanup of owned resources do not automatically constitute additional responsibilities.
-- Keep a cohesive operation inline when extraction would only move code elsewhere. Extract a helper when its name expresses a meaningful concept and reduces the reader's cognitive load. An ordinary loop, validation check, or result construction does not need its own function merely because it is a separate step.
-- Keep one level of abstraction within a function. An orchestrator should read as meaningful steps, not alternate between business policy, byte manipulation, SQL, and transport details. Extract operations with a real purpose, not arbitrary line ranges or every statement.
+- Extract a function when its name captures an independently understandable step and lets the caller omit details that are not needed to follow the operation. One caller is enough: validators, command execution, fixture setup, and invariant assertions can all be useful single-use helpers.
+- Keep one level of abstraction within a function. An orchestrator should read as meaningful steps, not alternate between business policy, byte manipulation, SQL, and transport details. Separate route registration from substantial handler bodies, command dispatch from command execution, and configuration assembly from substantial field validation.
+- Judge extraction by the resulting caller and helper together: the caller should be easier to follow, and the helper should have a precise contract. Keep a short cohesive loop or resource lifecycle inline when its details remain clearer there. Neither fewer helpers nor more helpers is a goal.
+- Local functions, methods on a small concrete type, and meaningful test helpers are not architectural layers. Introduce a private handler type when several handlers share actual dependencies; this does not require a service, repository, interface, or dependency container.
 - Where practical, place private implementation steps below their caller so the operation reads top-down. Preserve useful grouping of related methods rather than mechanically reordering files.
 - Prefer early returns for errors and invalid cases. Avoid an unnecessary `else` after a terminating branch, and keep the successful path minimally nested.
 - Keep complex computation out of conditions and `if` initializers when it obscures the operation. Ordinary short Go initializers remain appropriate. Use intermediate variables to explain meaning, not merely to rename an obvious expression.
@@ -105,150 +107,116 @@ server := &http.Server{
 - Do not add an effects framework, unnecessary interfaces, speculative layers, or expensive deep copies merely to claim formal purity. Explicitly owned mutable algorithms, streaming, and resource lifecycle operations may justify impurity.
 - Purity is a design tool, not a goal that overrides a straightforward Go implementation. Do not introduce a planner, callback protocol, or intermediate representation unless it simplifies actual business logic or testing. A short operation may reasonably keep computation beside I/O when extracting it would add indirection without clarifying a meaningful rule.
 
-### Required impurity report
+### Report significant effect decisions
 
-For every new or substantially changed impure function, the completion report must include:
+For new or substantially changed decisions about effects, ownership, transaction boundaries, or resource/concurrency lifecycles, include a concise implementation → alternatives → decision entry in the completion report. The unit of reporting is the meaningful boundary decision, not each impure function.
 
-1. **Implementation:** name the function and identify its external dependencies, effects, and caller-visible mutations.
-2. **Alternatives:** compare realistic ways to eliminate or isolate those effects, and their costs. If purity is genuinely impossible for the operation's contract, explain why and compare boundary designs instead.
+Report changes to who owns state/resources, I/O ordering or atomicity, cancellation/termination guarantees, or how an external system is integrated. Moving existing code into named functions without changing those properties does not create a new boundary decision.
+
+1. **Implementation:** identify the boundary and relevant owning functions, external dependencies, effects, and caller-visible mutations.
+2. **Alternatives:** compare realistic ways to eliminate or isolate those effects, and their costs. For an inherently effectful contract, compare actual ownership or boundary designs instead.
 3. **Decision:** explain why the chosen design best preserves correctness, atomicity, ownership, performance, and maintainability as applicable.
 
-"Simpler," "idiomatic," or "needs a database" without a concrete comparison is not sufficient. Distinguish an inherently effectful contract from a pure alternative rejected for a documented cost. Several functions may share an entry only when all are named and the same reasoning applies. Keep durable, non-obvious constraints near the code as well; do not add repetitive impurity comments to every I/O call. If no such functions changed, state that briefly in the completion report.
+Routine handlers, test helpers, and local extraction within an unchanged ownership model do not need individual entries or an exhaustive function inventory. Introducing an ordinary I/O call is not by itself a reason to compare hypothetical architectures. When there is no significant new effect decision, state that briefly rather than manufacture a comparison.
 
-Keep the report proportional: routine I/O boundaries usually need only a short implementation → alternatives → decision entry, grouped under the rule above where appropriate. Discuss substantive tradeoffs, not hypothetical architectures introduced solely to populate the report. The reporting requirement is not a reason to add code or change otherwise clear function boundaries.
+Explain real tradeoffs rather than rely on labels such as "simpler" or "idiomatic." Keep durable, non-obvious constraints near their owning code or relevant documentation. Do not add repetitive impurity comments or a permanent completion-report file unless the task calls for one. Reporting must not discourage useful decomposition or dictate function boundaries; effects and ownership still need explicit contracts even when no report entry is needed.
 
 Example report:
 
 > **Implementation — `UpdateFamilyStatus`:** reads and updates PostgreSQL rows in one transaction. **Alternatives:** compute changes from a snapshot outside the transaction, or load a protected state inside the transaction and call a pure planner there. **Decision:** use the second design to isolate status rules without introducing stale-snapshot races or losing atomic writes. The outer function remains impure as the transaction owner.
 
-### Cohesive operation example
+## Local readability references
 
-This standalone teaching example checks an operator-controlled HTTP endpoint. It illustrates a concrete dependency, a cohesive effectful method, pure URL validation, and a table-driven test. It is not application scaffolding, a proposed Yomi healthcheck API, or a complete URL security policy. Do not use it to fetch user-supplied URLs: real consumers need their own SSRF protections, timeout configuration, redirect policy, and response-handling contract.
+Inspect the relevant current implementation before extending it. These files demonstrate specific structural choices, not mandatory scaffolding or blanket approval of their behavior:
 
-The caller supplies a reusable `http.Client` with appropriate timeouts and owns its transport lifecycle. `Check` owns and closes each response body; it reads no response content. The illustrative contract accepts only a final HTTP 200 response.
+- [HTTP handlers](../internal/httpapi/handler.go): `NewHandler` assembles dependencies and routes; named methods implement operations on a small private type. Shared response construction has meaningful names and typed payloads.
+- [Configuration](../internal/config/config.go): `Parse` assembles settings through named validation and parsing steps. In particular, `validateHTTPAddr` and `validateDatabaseURL` are independently understandable pure checks. `overrideTimeout` explicitly mutates its target; do not describe all configuration helpers as pure.
+- [Command entry point](../cmd/yomi/main.go): separate command execution functions keep dispatch readable. This is a decomposition reference, not a requirement to load all server settings before choosing a command.
+- [Contract test](../api/contract_test.go): the scenario names document loading, operation assertions, server setup, and HTTP assertions; helper implementations live below it.
+- [Shutdown tests](../internal/app/app_test.go): fixtures hide socket/client setup while tests retain the meaningful order of request, shutdown, release, and completion events. Preserve explicit cancellation, bounded waits, and cleanup ownership when adapting the pattern.
+
+Adopt the relevant structure, not every implementation detail. Continue to assess error diagnostics, configuration scope, concurrency guarantees, and verification strength independently. Existing fixed-message redaction is not a policy to erase all useful diagnostics, and a readable test is not proof of an invariant it does not actually exercise.
+
+### Before and after: configuration validation
+
+Before: parsing and a dense policy condition interrupt configuration assembly.
 
 ```go
-package healthcheck
-
-import (
-	"context"
-	"errors"
-	"fmt"
-	"net/http"
-	"net/url"
-)
-
-// Checker checks operator-controlled endpoints using a caller-owned HTTP client.
-// Client must be non-nil and configured before use; do not mutate it during checks.
-type Checker struct {
-	Client *http.Client
-}
-
-// Check reports whether the endpoint returns HTTP 200 after any client redirects.
-// It does not read the response body and propagates ctx to the HTTP request.
-func (c Checker) Check(ctx context.Context, rawURL string) error {
-	endpoint, err := parseHTTPURL(rawURL)
-	if err != nil {
-		return fmt.Errorf("validate healthcheck endpoint: %w", err)
-	}
-
-	request, err := http.NewRequestWithContext(ctx, http.MethodGet, endpoint.String(), nil)
-	if err != nil {
-		return fmt.Errorf("create healthcheck request: %w", err)
-	}
-
-	response, err := c.Client.Do(request)
-	if err != nil {
-		return fmt.Errorf("request healthcheck: %w", err)
-	}
-	// Body content is unused; closing releases resources, and a close error does
-	// not change the status-based result. Connection reuse is not guaranteed.
-	defer response.Body.Close()
-
-	if response.StatusCode != http.StatusOK {
-		return fmt.Errorf("healthcheck returned HTTP %d", response.StatusCode)
-	}
-
-	return nil
-}
-
-func parseHTTPURL(raw string) (*url.URL, error) {
-	if raw == "" {
-		return nil, errors.New("URL is required")
-	}
-
-	parsed, err := url.Parse(raw)
-	if err != nil {
-		return nil, fmt.Errorf("parse HTTP URL: %w", err)
-	}
-
-	if parsed.Scheme != "http" && parsed.Scheme != "https" {
-		return nil, errors.New("URL scheme must be HTTP or HTTPS")
-	}
-
-	if parsed.Hostname() == "" {
-		return nil, errors.New("URL host is required")
-	}
-
-	return parsed, nil
+u, err := url.Parse(cfg.DatabaseURL)
+if err != nil || (u.Scheme != "postgres" && u.Scheme != "postgresql") || u.Hostname() == "" || u.Path == "" || u.Path == "/" || u.Fragment != "" {
+	return Config{}, errors.New("DATABASE_URL must be a postgres:// or postgresql:// URL with a host and database name")
 }
 ```
 
-`parseHTTPURL` performs no network access and mutates no caller-owned data. Its errors, and errors returned by the HTTP client, remain internal causes rather than automatically safe client messages or log entries.
-
-Request construction, status checking, and cleanup deliberately remain inside `Check`: they form one short resource lifecycle. Extracting `makeRequest`, `checkStatus`, and `closeBody` would force the reader to chase helpers without isolating meaningful business rules. URL validation is separate because it has an independent input contract and useful failure cases.
-
-The pure helper can be tested without a mock, network, or new interface:
+After: the caller expresses a field-validation step. The helper owns that check's details; it need not have another caller to earn its name.
 
 ```go
-package healthcheck
+if err := validateDatabaseURL(cfg.DatabaseURL); err != nil {
+	return Config{}, err
+}
+```
 
-import "testing"
+See `validateDatabaseURL` in the configuration reference for the implementation: explicit parsing, named scheme/database predicates, and safe validation errors. The URL check is not a substitute for driver validation, and its contract does not include I/O.
 
-func TestParseHTTPURL(t *testing.T) {
-	tests := []struct {
-		name    string
-		raw     string
-		wantURL string
-		wantErr bool
-	}{
-		{name: "HTTPS endpoint", raw: "https://example.com/ready", wantURL: "https://example.com/ready"},
-		{name: "HTTP endpoint with port", raw: "http://localhost:8080/ready", wantURL: "http://localhost:8080/ready"},
-		{name: "empty input", wantErr: true},
-		{name: "malformed URL", raw: "http://%", wantErr: true},
-		{name: "unsupported scheme", raw: "ftp://example.com", wantErr: true},
-		{name: "missing host", raw: "https:///ready", wantErr: true},
+### Before and after: HTTP registration
+
+Before: the constructor builds several closures, captures shared dependencies, and interleaves their bodies with route registration. Finding the routes requires reading unrelated request-handling details.
+
+After: the registration section from `NewHandler` reads as a route list:
+
+```go
+mux := http.NewServeMux()
+h.handleGet(mux, livePath, h.live)
+h.handleGet(mux, readyPath, h.ready)
+mux.HandleFunc("/", h.notFound)
+```
+
+The named readiness method in the HTTP reference retains its cohesive lifecycle: derive the request deadline, register cancellation, check the dependency, and construct the response. Those details no longer interrupt route registration. This excerpt uses the private type and helpers in that file; it is not a standalone package. The useful change is separation of registration and execution, not creation of a new application layer.
+
+### Before and after: a test scenario
+
+Before: one test body parses the document, walks operation metadata, constructs a logger/server, sends HTTP requests, and inspects responses. Setup details obscure what is being tested.
+
+After: the scenario from the contract test states those responsibilities directly:
+
+```go
+func TestContractHealthOperations(t *testing.T) {
+	contract := loadContract(t)
+
+	for _, path := range []string{"/health/live", "/health/ready"} {
+		assertHealthOperations(t, contract, path)
 	}
 
-	for _, tt := range tests {
-		t.Run(tt.name, func(t *testing.T) {
-			got, err := parseHTTPURL(tt.raw)
-			if tt.wantErr {
-				if err == nil {
-					t.Fatal("expected an error")
-				}
-				if got != nil {
-					t.Fatalf("URL = %v, want nil on failure", got)
-				}
-				return
-			}
-
-			if err != nil {
-				t.Fatalf("parseHTTPURL() error: %v", err)
-			}
-			if got.String() != tt.wantURL {
-				t.Errorf("URL = %q, want %q", got.String(), tt.wantURL)
-			}
-		})
+	server := newHealthyServer(t)
+	for path := range contract.Paths.Map() {
+		assertHealthyHead(t, server, path)
 	}
 }
 ```
 
-These tests establish only the parsing contract. Tests for `Check` would use `httptest` to cover success, non-200 responses, and cancellation; parser tests alone do not verify HTTP behavior.
+The helpers use `t.Helper`; the server fixture registers `t.Cleanup`. Helpers hide mechanics, while the test retains its inputs, operations, and invariant names. This extraction improves the scenario even though some helpers have only one call site. It does not expand coverage: document validation and successful HEAD checks still do not establish that all response bodies match their schemas.
 
-Example completion entry:
+### Before and after: a dense test case
 
-> **Implementation — `Checker.Check`:** sends an HTTP request through the caller's client and closes the response body. **Alternatives:** move request execution to the caller, or keep it here with the complete response lifecycle. **Decision:** keep it here because checking a live endpoint inherently requires I/O; moving the call would split ownership without making the application operation pure. URL validation remains independently testable.
+Before: several independently meaningful inputs and expectations compete on one line.
+
+```go
+{name: "ready", method: http.MethodGet, path: "/health/ready", status: http.StatusOK, checks: 1},
+```
+
+After: each field is visible without scanning across the entire case.
+
+```go
+{
+	name:   "ready",
+	method: http.MethodGet,
+	path:   "/health/ready",
+	status: http.StatusOK,
+	checks: 1,
+},
+```
+
+These are table-entry fragments, not standalone declarations. Small obvious cases may remain compact; expand cases when comparing their inputs and expectations otherwise becomes work. Keep failure messages specific enough to identify which expectation failed.
 
 ## Idiomatic Go contracts
 
@@ -333,6 +301,7 @@ if err != nil {
 - Use `errors.Is` and `errors.As` for classification rather than matching error strings. Prefer `errors.New` for static messages.
 - Keep internal diagnostics separate from safe client messages. Do not discard causes merely to make an API error safe.
 - Do not log raw driver/parser errors blindly: they may contain connection strings, SQL, imported text, or credentials. Redact or safely classify sensitive details before logging.
+- Safe logging must remain useful: retain the operation and safe classified attributes such as cancellation, deadline, network-error category, or SQLSTATE when available. Replacing every failure with one fixed message is not sufficient diagnostic design. Test both secret exclusion and preservation of useful classification where relevant.
 - Log a failure at the boundary responsible for handling it, rather than logging and returning it through every layer. Use structured attributes consistently.
 - Do not label every shutdown failure as a timeout or every query failure as missing data. Classify the actual error.
 - Do not use `log.Fatal` or `os.Exit` in application/library packages. Keep process exit at the executable boundary so cleanup can run.
@@ -393,6 +362,8 @@ if err != nil {
 
 - Test observable behavior and invariants, not private function structure or incidental call order.
 - Treat tests as maintained code: use readable scenarios, isolated fixtures, clear assertions, and the same meaningful naming and decomposition as production code. Do not impose one assertion per test; assert the coherent behavior under test.
+- Separate scenario intent from supporting mechanics. Use named fixtures and invariant assertions to hide connection setup, server construction, document loading, or detailed response inspection when those details obscure the scenario. Repetition is not required to justify a test helper.
+- Keep important inputs, actions, and event ordering visible in the test. For asynchronous tests, hide listener/client mechanics but show when a request starts, shutdown begins, work is released, and completion is observed. Helpers must make cleanup, cancellation, and bounded waiting reliable rather than silently hide their absence.
 - For pure helpers, test representative results and error cases, and verify that caller-owned input remains unchanged where aliasing or accidental mutation is a risk. Include nested maps, slices, or pointers when shallow-copy mistakes are plausible; repeatability alone does not establish purity.
 - Add a regression test for a bug when feasible. Do not weaken assertions, suppress errors, or delete coverage to make a check pass.
 - Cover relevant invalid input, boundaries, cancellation, failure cleanup, retries, and concurrent/stale updates. Not every function needs every test category.
@@ -423,19 +394,22 @@ This section does not authorize creating frontend scaffolding or installing a fo
 
 ## Final self-review
 
-Before presenting the work, check:
+Complete implementation, technical verification, and readability review as distinct passes within the task. Before finishing, inspect the full changed diff separately for readability; passing checks and `gofmt` are necessary but not sufficient. Follow relevant local references, separate setup from execution and registration from implementation, and keep test scenarios distinct from supporting mechanics. Fix readability issues within the authorized scope, preserve behavior and coverage, and rerun affected checks if code changes. A concise completion summary does not require compressed code.
+
+Check:
 
 1. Can a reviewer follow the happy path and error paths without unpacking compressed statements or chasing forwarding layers?
 2. Are behavioral values explained by meaningful names or configuration, without a new constants/configuration dumping ground?
 3. Are error causes, safe client messages, and sensitive diagnostics handled separately?
 4. Are cancellation, resource ownership, goroutine termination, and shutdown results accounted for?
 5. Are atomic invariants protected in the database and covered at the right test boundary?
-6. Does every new interface, helper, export, package, dependency, and setting solve a present problem?
+6. Does each helper give a meaningful step a name or otherwise simplify its caller, even if it has only one caller? Does each architectural layer, interface, export, package, dependency, and setting solve a present problem?
 7. Are generated code, contracts, documentation, and verification commands consistent with the implementation?
 8. Does the completion report distinguish verified behavior from assumptions, limitations, and unavailable checks?
 9. Does each function perform one discrete task at a consistent abstraction level, without artificial fragmentation or unnecessary nesting?
 10. Is computational logic pure where practical, with explicit inputs and no hidden effects or mutation of caller-owned data? Are transaction and ownership guarantees preserved?
-11. Does the completion report identify every new or substantially changed impure function and compare implementation, realistic alternatives, and the reason for the decision?
+11. Does the completion report explain significant new or changed effect/ownership decisions with realistic alternatives, without an inventory of routine impure functions or repetitive justification for local extraction?
 12. Do names, receivers, signatures, zero values, and nil/empty contracts look natural in Go? Are queries and predicates free of unexpected mutations?
 13. Are business rules defined once, comments focused on contracts and reasons, dead code removed, and tests checking relevant non-mutation guarantees?
 14. Have formatting, helper extraction, and purity made the operation easier to follow, rather than producing mechanical wrapping, fragmented control flow, or speculative planning layers?
+15. Can route/command/configuration assembly and each test scenario be understood without reconstructing intent from embedded low-level details? Are the important steps still visible rather than hidden behind vague helpers?
