@@ -1,6 +1,6 @@
-# Technical decisions and proposals
+# Technical decisions
 
-This document distinguishes explicit product constraints from implementation proposals. A proposal is not an accepted decision merely because it appears in the architecture.
+This document records accepted planning decisions. It does not claim that they have been implemented. Outstanding implementation details are tracked in [open questions](open-questions.md).
 
 ## Confirmed constraints
 
@@ -17,32 +17,67 @@ This document distinguishes explicit product constraints from implementation pro
 | Automatic parent detection is desired           | Manual corrections must remain authoritative                             |
 | Related forms connect through a dictionary form | Learning should support word families, not only isolated surface strings |
 | Audio is deferred                               | Text workflows must remain independent of media                          |
+| Desktop browsers for MVP                        | Mobile adaptation is deferred |
+| TXT and text-based EPUB                         | Import text and structure, not full publisher layout or image-only books |
+| TBRL in MVP                                     | `vertical-rl` is required; RTL-script support remains deferred |
+| No displayed furigana in MVP                    | Remove import annotations; add selective display later |
+| Immutable imported section text                 | Editing and annotation relocation are future work |
+| Unicode Markdown notes                          | Safe rendering, no arbitrary HTML, arbitrary ranges within one section |
+| Private network and password login              | One account with server-side sessions; no registration |
+| Linux deployment and manual backups             | Download backups to the user device and support restore |
+| Future grammar-explanation assistant            | Preserve context/analysis boundaries; no dummy AI implementation |
 
-## Proposed implementation choices
+## Selected implementation choices
 
-| Proposal                             | Reason / review needed                                                                         |
-|--------------------------------------|------------------------------------------------------------------------------------------------|
-| PostgreSQL                           | Relational terms, source ranges, and many-to-many parent links                                 |
-| `pgx` + `sqlc` + SQL migrations      | Explicit SQL and typed queries; tooling not selected yet                                       |
-| `net/http` or `chi`                  | Small HTTP surface; final router not selected                                                  |
-| REST with an OpenAPI contract        | Explicit frontend/backend boundary                                                             |
-| React + TypeScript + Vite            | Typed frontend and straightforward development setup                                           |
-| Go serves built frontend             | Same-origin production deployment                                                              |
-| Docker Compose                       | Application and database orchestration                                                         |
-| Local JMdict                         | Japanese-to-English structured lookup; license, attribution, and import process require review |
-| Immutable section text for MVP       | Avoid implementing annotation relocation during editing                                        |
-| No Redis or external queue initially | Reduce operational complexity                                                                  |
+| Choice                               | Rationale / boundary                                                                        |
+|--------------------------------------|---------------------------------------------------------------------------------------------|
+| PostgreSQL                           | Relational terms, source ranges, and many-to-many parent links                              |
+| `pgx` + `sqlc` + SQL migrations      | Explicit SQL and typed queries                                                              |
+| Go 1.27, standard `net/http`         | Match `go.mod`; Go 1.27.1 verified in the development environment                           |
+| REST with an OpenAPI contract        | Explicit frontend/backend boundary                                                          |
+| React + TypeScript + Vite            | Typed frontend and straightforward development setup                                        |
+| Go serves built frontend             | Same-origin production deployment                                                           |
+| Docker Compose                       | Application and database orchestration                                                      |
+| Local English JMdict-derived data    | Initial Japanese lookup resource, installed separately; no separate license-audit milestone |
+| Yomitan v3 ZIP importer              | First user dictionary format; shared across languages, limited initial feature subset       |
+| Recommended dictionary links         | User downloads and uploads resources; avoid bundling all dictionaries                       |
+| Immutable section text for MVP       | Avoid implementing annotation relocation during editing                                     |
+| No Redis or external queue initially | Reduce operational complexity                                                               |
+| Small Debian-based Linux runtime     | Favor predictable compatibility with modest image size                                      |
+| Code-point source offsets            | Half-open intervals with explicit UTF-8/UTF-16 conversion                                   |
+| Continuous section scrolling         | Support selections beyond a viewport without discrete page boundaries                       |
+| Local alias `yomi.home.arpa`         | Router DNS preferred; client hosts entries are a fallback                                   |
 
-## Proposed parent-status semantics
+## Initial parent-status semantics: Lute compatibility
 
-Following Lute's approach is a proposal, not yet a finalized rule:
+The selected default is Lute-like **bidirectional synchronization**, not one-way inheritance:
 
-- With one parent, enable linked learning status by default, with an opt-out.
-- Linked forms and their parent behave as one learning-status family.
-- With multiple parents, retain an independent status and disable automatic status linking.
+- Statuses are New, Learning, Known, and Ignored; Learning has one stage initially.
+- With one parent, enable linked learning status by default, with an opt-out on the child.
+- Changing a linked child's status changes the parent and other linked family members. Changing the parent also updates linked children.
+- With zero or multiple parents, disable linking; multi-parent relationships remain available for vocabulary organization.
+- To study a difficult form independently, unlink it. An explicit local status does not override an active link.
 - Definitions and notes remain separate records; display related information without copying it between terms.
 
-Before implementation, define behavior for deeper parent chains, adding/removing parents, unlinking, conflicting existing statuses, and vocabulary counts. Prevent self-links and cycles.
+Example: with `食べます` and `食べなかった` both linked to `食べる`, setting `食べます` to Known makes all three Known. To retain `食べなかった` as Learning, disable its link first. This family-wide consequence is accepted as the initial behavior and may be revised later.
+
+Status updates should be transactional application operations over active links, isolated from the analyzer and UI. Parent relationships remain directed and acyclic. Do not retain the earlier one-way-parent recommendation or its explicit-child-override rule as a competing default.
+
+Before implementation, add fixtures for enabling links with conflicting statuses, replacing/removing parents, switching between one and multiple parents, unlinking, and deeper chains. The general propagation rule is settled; these transition details are not yet fully specified.
+
+## Ambiguity is not status inheritance
+
+An unresolved `かえる` displays New plus an ambiguity indicator even when candidate `変える` is Known. Choosing `替える` for one occurrence binds only that occurrence; it does not mark all `かえる` as `替える`. `買える` may have `買う` as its dictionary-form parent.
+
+Candidate associations do not create parent links or join status families. Once a term is selected, its current synchronized status applies normally. This safety rule is independent of Lute-style status propagation.
+
+## Import and dictionary boundaries
+
+Support pasted text, TXT, and text-based EPUB in MVP. Remove explicit ruby/furigana annotations before assigning canonical ranges; preview ambiguous cleanup. Do not display furigana yet. Future display should support arbitrary status-category combinations and per-term overrides.
+
+Yomitan v3 is the first dictionary-file format, not a promise of full Yomitan feature parity. Initially support terms, readings, definitions, and required tags. Source/target language metadata does not replace language-specific morphology. Record provenance and supplied attribution without adding a separate JMdict audit task.
+
+All three dictionary source categories are architectural requirements: local datasets, URL templates, and APIs. URL/API integrations can follow the initial local lookup and installer. User-created language profiles remain low priority and outside MVP.
 
 ## Reference products
 
@@ -50,10 +85,13 @@ These are behavior references, not claims about their internal implementation:
 
 - [Lute parent terms](https://luteorg.github.io/lute-manual/usage/terms/parent-terms.html): multiple parents, existing-term suggestions, inline creation, and clickable parent tags.
 - [Lute linked statuses](https://luteorg.github.io/lute-manual/usage/terms/link-parent-child-statuses.html): optional status linking for single-parent terms, disabled for multi-parent terms.
+- [Lute term model and repository](https://github.com/LuteOrg/lute-v3/blob/master/lute/term/model.py): lookup uses language and normalized written text. Multiple parents are not evidence of per-occurrence lexical disambiguation; Yomi models that explicitly.
 - [Lute language profiles](https://luteorg.github.io/lute-manual/usage/languages/defining-languages.html): predefined and user-defined languages.
 - [Lute parser plugins](https://luteorg.github.io/lute-manual/install/plugins.html): specialized language processing through plugins.
 - [Lute dictionaries](https://luteorg.github.io/lute-manual/usage/languages/dictionaries.html): URL templates for word/sentence lookup, embedded or separate-window display. This is not equivalent to importing structured dictionary datasets.
 - [LingQ languages](https://www.lingq.com/en/languages/): a shared reading workflow across a service-managed language catalog.
 - [LingQ dictionary support discussion](https://forum.lingq.com/t/can-i-add-a-dictionary/75127): support replies describe administrator-managed additions to the dictionary catalog. This may not represent the latest product behavior; unrestricted user dataset upload was not verified.
+- [Yomitan dictionary format](https://github.com/yomidevs/yomitan/blob/master/docs/making-yomitan-dictionaries.md): ZIP packaging, term banks, tags, and supported schema definitions.
+- [Yomitan index schema](https://github.com/yomidevs/yomitan/blob/master/ext/data/schemas/dictionary-index-schema.json): source/target language metadata, attribution, and revision fields.
 
 Yomi should borrow useful workflows without reproducing limitations such as token-bound selection or requiring a provider-managed language catalog.

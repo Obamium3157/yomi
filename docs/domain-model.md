@@ -6,20 +6,24 @@ This is a conceptual model, not a finalized SQL schema. Names and storage detail
 
 | Entity                | Responsibility                                                                                                   |
 |-----------------------|------------------------------------------------------------------------------------------------------------------|
+| `User`                | Single persistent account identity, password hash, and ownership of personal state                               |
+| `Session`             | Revocable authenticated session for the single user                                                              |
 | `Language`            | Internal identity, display name, optional BCP 47 tag, direction, analyzer configuration, and display preferences |
 | `Document`            | Title, language, source metadata, and reading state                                                              |
-| `DocumentSection`     | Ordered source text within a document                                                                            |
+| `DocumentSection`     | Ordered immutable canonical text produced by import; source file retained separately                             |
 | `Analysis`            | Analyzer identity/version, configuration, relevant resource versions, and processing state for a section         |
 | `Token`               | Analysis-specific source range and optional reading, dictionary-form candidates, and grammatical metadata        |
 | `Term`                | Personal word, fragment, or expression in one language, with learning state and user-owned information           |
-| `TermParent`          | Directed relationship from a child term to a parent term                                                         |
-| `Occurrence`          | Source range bound to a term, with automatic/manual provenance                                                   |
+| `TermParent`          | Directed relationship from a child term to a parent term; linking eligibility depends on parent count            |
+| `Occurrence`          | Source range with resolution state, candidate terms, and an optional chosen term; automatic/manual provenance    |
 | `ParentSuggestion`    | Derived candidate parent information; persistence is optional                                                    |
-| `Note`                | Unicode text attached to a term or a contextual source range                                                     |
+| `SuggestionDismissal` | User rejection of a suggestion with explicit occurrence or term-level scope                                      |
+| `Note`                | Unicode Markdown attached to a term or any contextual source range                                               |
 | `DictionarySource`    | Local dataset, URL template, or API adapter configuration and provenance                                         |
 | `DictionaryEntry`     | Source-owned structured lexical data, where available                                                            |
 | `TermDictionaryEntry` | Optional association between a personal term and dictionary entries                                              |
 | `ReadingProgress`     | Position within a document and section                                                                           |
+| `ReaderPreferences`   | Font size and horizontal/TBRL layout; future furigana preferences remain optional                                |
 
 ## Key relationships
 
@@ -34,6 +38,8 @@ Language --< Document --< DocumentSection --< Analysis --< Token
 
 Sources may support multiple language pairs. The diagram does not require each dictionary to belong to exactly one language.
 
+The diagram omits account ownership and candidate associations for readability. Vocabulary, notes, settings, reading progress, and future statistics belong to the single account. An unresolved occurrence has no chosen term; the occurrence-to-term edge is optional until resolution.
+
 ## Terms are not tokens or dictionary entries
 
 - A token is the analyzer's interpretation of a source range.
@@ -43,7 +49,15 @@ Sources may support multiple language pairs. The diagram does not require each d
 
 Kagome may produce multiple tokens for `食べなかった`; the user can still save the entire span as one term with `食べる` as a parent.
 
-The model must not enforce uniqueness solely on `(language, written text)`: homographs, readings, and distinct lexical identities may require separate terms. The exact disambiguation and duplicate-detection rules are unresolved.
+The model must not enforce uniqueness solely on `(language, written text)`: homographs, readings, and distinct lexical identities may require separate terms. Surface forms are searchable aliases/candidates, not sufficient identity keys. Exact duplicate detection and dictionary-entry merging still need implementation rules.
+
+## Contextual disambiguation
+
+Surface text `かえる` may refer to `変える`, `買える`, or `替える`. An occurrence stores the selected interpretation, not a global replacement rule for all equal strings. `買える` may itself have dictionary-form parent `買う`.
+
+Before resolution, display New and an ambiguity indicator, regardless of whether one candidate is Known. Ambiguity is a separate resolution attribute, not a fifth learning status. Candidate enumeration and parent relationships are different concepts: do not create parent links simply because several dictionary matches exist.
+
+Manual selection is authoritative. Automatic bindings are permitted only when unambiguous. These rules also apply to other languages, such as distinct senses of English `bank`.
 
 ## Parent relationships
 
@@ -57,27 +71,37 @@ Invariants:
 - Automated candidates cannot silently replace user-confirmed relationships.
 - Adding a global parent link is distinct from choosing which term applies to a particular occurrence.
 
-Whether a rejected automatic suggestion needs a persisted dismissal record is an implementation question, but reanalysis must not repeatedly restore a relationship the user explicitly removed.
+Persist scoped suggestion rejections so reanalysis does not repeatedly restore a relationship the user explicitly removed. Scope is explicit: rejecting a candidate for one occurrence is not a language-wide ban on that relationship.
 
 ## Learning state
 
-Exact status values and propagation rules are not finalized. The desired behavior is that ordinary inflected forms can share progress through a parent, while manual exceptions remain possible.
+Statuses are **New, Learning, Known, Ignored**. Learning has one stage. Keep the representation extensible enough to add stages later without assuming a numerical proficiency ordering for Ignored.
 
-The proposed Lute-like policy is documented in [technical decisions](technical-decisions.md). Do not implement ambiguous multi-parent propagation or vocabulary counting before these rules are settled.
+The initial policy copies Lute's linked-family behavior:
+
+- A term with exactly one parent can enable status linking, on by default.
+- A term with zero or multiple parents cannot enable status linking.
+- Changing a linked child's status updates the parent and other linked family members; changing the parent does the same.
+- A linked form cannot retain an independent explicit status. Disable linking before treating a difficult form separately.
+- Merely being a candidate for an unresolved occurrence never grants its status to that occurrence.
+
+Treat active status links as synchronization edges over the acyclic parent graph. Apply an explicit status change transactionally to the connected linked family, not through recursive frontend updates. Keep the policy isolated so future changes are local. Exact conflict handling when creating, replacing, or removing links requires fixtures before implementation; see [technical decisions](technical-decisions.md).
+
+Vocabulary counting and broader statistics are a separate pending product discussion, not implied by the family graph.
 
 ## Source ranges
 
-Represent ranges consistently as half-open intervals `[start, end)` within an identified section text revision. The coordinate unit remains to be selected.
+Represent ranges consistently as half-open intervals `[start, end)` in Unicode code points within an identified canonical section text revision. Convert explicitly to/from Go UTF-8 byte positions and DOM UTF-16 offsets. UI selection boundaries must respect grapheme clusters.
 
 Range validity must be checked against the exact source text. An occurrence must not derive its permanent position from token sequence numbers or browser-generated markup.
 
-Section text is proposed to be immutable in MVP. If editing is introduced later, text revisions and annotation migration need explicit behavior rather than silent offset reuse.
+Section text is immutable in MVP. Furigana cleanup and EPUB text extraction happen before this text and its ranges are created. Later text editing requires revisions and annotation migration rather than silent offset reuse.
 
-Overlapping occurrences are allowed conceptually. Highlighting, click precedence, and conflict resolution belong to the reader policy and remain open.
+Overlapping occurrences and notes are allowed. Manual bindings take priority over automatic matches; automatic matches prefer the longest span, while conflicting manual choices remain selectable. Notes use a separate visual layer. See [reader behavior](reader.md).
 
 ## Notes and dictionary data
 
-Term notes express general user knowledge. Context notes refer to a particular text range and can exist without a saved term.
+Term notes express general user knowledge. Context notes refer to any particular text range, including multiple paragraphs, and can exist without a saved term. They cannot span sections. Store Markdown source and render it safely without arbitrary HTML.
 
 Dictionary definitions are not user notes. Related parents' definitions can be displayed without copying records. Personal terms and notes must survive dictionary removal; dangling source references must be handled explicitly.
 

@@ -1,59 +1,66 @@
 # Open questions
 
-Items here are unresolved. Suggested defaults are proposals, not accepted requirements.
+Only unresolved details belong here. Agreed defaults are recorded below to avoid accidentally reopening them.
 
-## Resolve before core persistence and API implementation
+## Before vocabulary persistence and synchronization
 
-| Question                           | Proposed starting point                                                                                                |
-|------------------------------------|------------------------------------------------------------------------------------------------------------------------|
-| Which database and access tools?   | PostgreSQL, `pgx`, `sqlc`, and SQL migrations                                                                          |
-| Which Go toolchain?                | Verify the Go 1.27 declaration in `go.mod` against the available toolchain and choose the supported minimum explicitly |
-| Which dictionary dataset?          | Local JMdict with English definitions, after license and attribution review                                            |
-| Which learning statuses?           | New, learning, known, ignored; decide whether learning needs multiple levels                                           |
-| How do family statuses work?       | Optional linking for a single parent; independent status for multiple parents                                          |
-| What happens when links change?    | Define status conflicts, unlinking, and parent-chain behavior before implementation                                    |
-| What counts as a known word?       | Report forms and families distinctly or choose one documented counting rule                                            |
-| How are homographs identified?     | Allow distinct term identities; do not deduplicate on written text alone                                               |
-| What is the canonical offset unit? | Choose after a Go/browser Unicode prototype; use half-open ranges                                                      |
-| Can imported text be edited?       | Immutable section text in MVP                                                                                          |
-| Which initial import formats?      | Pasted text and UTF-8 `.txt`                                                                                           |
+- When linking an existing child and parent with different statuses, which status wins, and what confirmation is shown? Match Lute where practical and cover the result with fixtures.
+- What exact status is retained after unlinking, removing/replacing a parent, or disabling linking by adding another parent?
+- Verify deeper-chain synchronization and cycle prevention with transaction-level tests. The default is bidirectional family synchronization, not one-way inheritance.
+- How are equivalent dictionary entries and manually created terms deduplicated without merging homographs or different senses?
+- What confidence rules justify an unambiguous automatic occurrence binding? Unknown/ambiguous cases must not become Known from candidates alone.
+- Define the exact storage representation of surface aliases, candidate lists, and scoped suggestion dismissals. Their required behavior is already agreed.
 
-## Resolve before reader UI completion
+## Separate statistics discussion
 
-- Which desktops, mobile devices, and browsers must MVP support?
-- Are selections across paragraphs required? What about across document sections?
-- When saved expressions overlap, which highlight and click target takes precedence?
-- Should automatic suggestions only prefill a form, or can any relationships be saved without confirmation?
-- How should repeated written forms be matched to saved terms without overriding contextual distinctions?
-- How should rejected parent suggestions be remembered?
-- Should readings appear above an entire word, in a side panel, or aligned to individual kanji?
-- What keyboard actions and accessibility behavior are required?
-- What document sizes and lookup latencies should be used as performance acceptance targets?
+**Ask the user separately later, before designing detailed statistics.** A persistent single-user account is required, but this does not specify the analytics product.
 
-## Resolve before deployment
+Topics to discuss include known-term versus family counts, Ignored handling, reading activity, historical status changes, and whether progress summaries belong in the first release. Do not infer metrics, retention policies, or event schemas from the term graph.
 
-- Is the service reachable only locally, through a private network, or from the public internet?
-- What access protection is appropriate? Single-user does not remove authentication needs for exposed deployments.
-- Which operating system and CPU architecture will host Docker?
-- Where will backups live, how often are they taken, and how is restoration verified?
-- Which dictionary resources are distributed with images, downloaded during setup, or supplied separately?
+## Before import and reader completion
 
-## Future extension decisions
+- Select exact desktop browsers and supported versions for the acceptance matrix.
+- Specify keyboard bindings and interaction details in horizontal and TBRL modes, including auto-scroll during selection.
+- Choose precise TXT annotation syntaxes for furigana removal; define preview and malformed-input behavior.
+- Define EPUB section splitting, non-text-content handling, and upload/archive expansion limits.
+- Select the initial JMdict-derived Yomitan download source and the exact supported structured-definition subset. Warn about unsupported features rather than promising full compatibility.
+- Define rendering tie-breakers for equal-length automatic matches and the UI for choosing between conflicting manual ranges. General overlap precedence is settled.
+- Benchmark the initial targets (roughly one second per prepared 50,000-code-point section and 200 ms local lookup) on an agreed reference machine; choose limits for larger sections.
 
-- Should user-added dictionaries mean external websites, imported datasets, APIs, or all three? The architecture accommodates all three, but their delivery order is undecided.
-- Which dictionary-file formats matter first? CSV/TSV and Yomitan are candidates, not commitments.
-- Should user-managed language creation ship before the second specialized analyzer?
-- Which RTL, complex-script, or vertical-layout language should serve as the next validation target?
-- Is audio limited to attachments and playback, or will text/time synchronization eventually be required?
-- Should user notes support plain text only or sanitized Markdown?
+## Before deployment and recovery
 
-## Already settled; do not reopen by accident
+- Which Linux host CPU architecture and minimum resources must be supported?
+- How is the single account provisioned, and how are forgotten passwords recovered without public registration?
+- How will local HTTPS be terminated and the hostname be configured on the actual private network?
+- Define backup archive versioning, consistent database/file snapshots, optional dictionary inclusion, and restore preflight/rollback behavior.
+- Are scheduled backups desired later? Manual creation, download to the user device, and restore are already required.
 
-- The application is personal and single-user.
-- The interface and dictionary definitions are in English; notes can use any language.
-- Backend: Go monolith. Frontend: React. Deployment: Docker.
-- Japanese analysis uses Kagome.
-- Arbitrary sub-token and multi-token selection belongs in MVP.
-- Users can manually assign one or more parents.
-- The core must support languages beyond Japanese.
-- Audio is not required for MVP.
+## Deferred feature details
+
+- Which external dictionary URL and API adapters should follow local lookup?
+- Which Yomitan extensions or additional dictionary formats matter next?
+- How should future per-term furigana overrides interact with status-category filters when statuses change?
+- How will canonical-text editing relocate annotations and reading position?
+- Which additional languages/analyzers and RTL-script validation targets should come next? User-created language profiles are low priority.
+- Which manga/image/OCR workflows justify implementation?
+- Which AI provider and explanation persistence model should be used? The intended grammar-explanation workflow is agreed; no agent stub is needed now.
+- Which audio synchronization workflow should be implemented when audio becomes a priority?
+
+## Settled decisions
+
+- One user, English UI/definitions, Unicode Markdown notes without arbitrary HTML.
+- Go 1.27 (`1.27.1` verified), `net/http`, REST/OpenAPI, React/TypeScript/Vite, PostgreSQL, `pgx`, `sqlc`, SQL migrations, Docker Compose.
+- Linux with a small Debian-based runtime; private-network access, local alias, and password/session authentication.
+- Kagome for Japanese; language-aware core without a custom-language creation UI in MVP.
+- Arbitrary sub-token/multi-token selection and notes across paragraphs within one section; no cross-section selection.
+- Continuous scrolling, desktop browsers, horizontal and TBRL reading in MVP. Mobile adaptation and RTL scripts are deferred.
+- New/Learning/Known/Ignored, one Learning stage, optional single-parent bidirectional linking as in Lute; multiple parents disable linking.
+- Unresolved ambiguous occurrences remain New with an ambiguity indicator; term selection is contextual.
+- Automatic parent suggestions prefill forms and require confirmation. Manual corrections and scoped rejections survive reanalysis.
+- Unicode code-point offsets, half-open ranges, explicit UTF-8/UTF-16 conversion, and grapheme-safe UI boundaries.
+- Pasted text, TXT, and text-based EPUB import; immutable canonical section text in MVP.
+- Built-in furigana removal now; selective furigana display and imported-text editing later.
+- Local English JMdict-derived resource and user-installed Yomitan v3 term dictionaries; no separate JMdict license audit milestone.
+- Local datasets, external URL templates, and API sources belong in the architecture; local installation/lookup ships first.
+- Manual user-device backups and restore; reinstallable dictionary data can be optional in archives.
+- Audio with eventual synchronization and an AI grammar assistant are deferred; prepare module boundaries without placeholder implementations.

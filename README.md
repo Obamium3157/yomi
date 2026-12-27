@@ -13,21 +13,29 @@ The main workflow is to import a text, read it with dictionary assistance, selec
 - Automatic parent-term suggestions, with manual selection of one or more parents.
 - Related forms such as `食べたい` and `食べなかった` connected through `食べる`.
 - A language-aware data model without hard-coded assumptions about Japanese or Latin writing.
+- TXT and text-based EPUB import, including a built-in furigana-removal tool.
+- Horizontal and top-to-bottom, right-to-left-column reading modes (TBRL).
+- New, Learning, Known, and Ignored statuses, initially synchronized like Lute for linked single-parent terms.
+- Context-specific term disambiguation: an unresolved `かえる` must not become Known just because `変える` is Known.
+- User-installed Yomitan-format dictionaries, safe Markdown notes, and manual backup/restore.
+- Desktop-browser use on a private network, protected by a single-user login.
 
-The initial import formats, learning-status rules, and dictionary dataset are proposals detailed in the documentation.
+These are planned features, not implemented functionality. See the documentation for scope, behavior, and remaining questions.
 
 ## Technology direction
 
-| Area                | Direction                   |
-|---------------------|-----------------------------|
-| Backend             | Go modular monolith         |
-| Frontend            | TypeScript + React and Vite |
-| Deployment          | Docker Compose              |
-| Japanese analysis   | Kagome                      |
-| Database            | PostgreSQL                  |
-| Japanese dictionary | Local JMdict dataset        |
+| Area                | Direction                                                      |
+|---------------------|----------------------------------------------------------------|
+| Backend             | Go modular monolith, `net/http`, REST/OpenAPI                  |
+| Frontend            | TypeScript + React and Vite                                    |
+| Deployment          | Docker Compose                                                 |
+| Japanese analysis   | Kagome                                                         |
+| Database            | PostgreSQL, `pgx`, `sqlc`, SQL migrations                      |
+| Japanese dictionary | Local English JMdict-derived dictionary; Yomitan v3 ZIP import |
 
-Audio is out of scope for the MVP. Future audio support should be possible without making text reading dependent on media.
+The Go module targets Go 1.27; Go 1.27.1 was verified in the development environment. The deployment target is Linux with a lightweight Debian-based application runtime image.
+
+Audio and synchronization, displayed furigana, mobile layouts, RTL scripts, manga/OCR, user-created languages, and AI grammar explanations are deferred. TBRL is included in MVP and is distinct from RTL script support. Future audio and AI capabilities should fit existing module boundaries without placeholder implementations.
 
 ## Documentation
 
@@ -35,7 +43,7 @@ Audio is out of scope for the MVP. Future audio support should be possible witho
 - [Architecture](docs/architecture.md)
 - [Domain model](docs/domain-model.md)
 - [Reader behavior](docs/reader.md)
-- [Technical decisions and proposals](docs/technical-decisions.md)
+- [Technical decisions](docs/technical-decisions.md)
 - [Development roadmap](docs/roadmap.md)
 - [Open questions](docs/open-questions.md)
 

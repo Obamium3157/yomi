@@ -1,12 +1,13 @@
 # Development roadmap
 
-This is an ordered delivery plan, not an estimate or a record of completed work. Foundational product choices are confirmed; proposed implementation details require review.
+This is an ordered delivery plan, not an estimate or a record of completed work. Scope and the initial Lute-like status policy are agreed; remaining implementation details are in [open questions](open-questions.md).
 
 ## 0. Review the specification
 
 - Review requirements and resolve the blocking items in [open questions](open-questions.md).
-- Choose initial import formats, status semantics, dictionary dataset, database, and toolchain.
-- Keep confirmed decisions distinct from proposals.
+- Turn the agreed TXT/EPUB, TBRL, ambiguity, and bidirectional status rules into acceptance fixtures.
+- Resolve link-transition edge cases without reopening the agreed family-sync default.
+- Defer detailed statistics design until a separate user discussion.
 
 Exit: a coherent, reviewable MVP scope without contradictory learning-state rules.
 
@@ -14,38 +15,43 @@ Exit: a coherent, reviewable MVP scope without contradictory learning-state rule
 
 - Integrate Kagome in a small analysis prototype.
 - Test dictionary forms and multi-token parent suggestions on representative Japanese passages.
-- Choose a canonical source-coordinate format and test Go/browser conversion.
-- Prototype sub-token selection, multi-token selection, and display-only readings.
-- Review dictionary licensing and the proposed JMdict import path.
+- Validate code-point source coordinates and UTF-8/UTF-16 conversion.
+- Prototype sub-token and multi-token selection, including scrolling in horizontal and TBRL modes.
+- Test ambiguous forms such as `かえる` without inheriting Known from a candidate.
+- Validate the JMdict-derived Yomitan dictionary import path and supported schema subset; record source metadata without a separate license-audit milestone.
+- Prototype EPUB text extraction and ruby cleanup; verify TXT cleanup previews.
 
-Exit: representative forms connect to `食べる`, uncertain cases permit manual correction, and selections round-trip without source-text corruption.
+Exit: representative forms connect to `食べる`, uncertain cases permit manual correction, cleaned imports retain base text, and selections round-trip in both writing modes without source-text corruption.
 
 ## 2. Establish the application skeleton
 
 - Set up the Go HTTP application and React frontend.
-- Add the selected database and migrations.
-- Add Docker development/deployment configuration and CI checks.
+- Add PostgreSQL, `pgx`, `sqlc`, SQL migrations, and the REST/OpenAPI boundary.
+- Add Linux Docker Compose configuration, a small Debian-based application runtime, and CI checks.
 - Define initial API contracts and persistent storage locations.
 - Establish language profiles and adapter boundaries.
+- Add one persistent account, password login, sessions, and protected application endpoints.
 
 Exit: one documented startup workflow loads the UI and reaches the backend and database.
 
 ## 3. Deliver a vertical reading slice
 
-- Import text using the agreed initial formats.
+- Import pasted text, TXT, and text-based EPUB in spine order, with safe extraction and furigana cleanup.
 - Store original text and analysis results separately.
-- Open a text, click a token, and select arbitrary spans.
-- Display structured dictionary results and support manual term creation.
+- Open a text in horizontal or TBRL mode, click a token, and select arbitrary spans.
+- Add recommended dictionary links and installation of one or more Yomitan v3 ZIPs.
+- Display supported structured dictionary results and support manual term creation even with no dictionary match.
 
 Exit: a user can import a Japanese passage and look up a fragment or whole multi-token expression.
 
 ## 4. Deliver personal vocabulary and parents
 
-- Save terms, occurrences, context notes, and term notes.
+- Save terms, occurrence-specific lexical choices, and safe multilingual Markdown notes on terms or arbitrary within-section ranges.
 - Suggest parents and allow manual addition of one or more parents.
 - Create parents inline and navigate between related term cards.
-- Implement the agreed learning-state policy.
-- Preserve manual choices during reanalysis.
+- Implement New/Learning/Known/Ignored and optional single-parent bidirectional synchronization as in Lute.
+- Verify linked sibling updates, multi-parent disabling, and independent unlinked forms.
+- Preserve manual choices and scoped suggestion dismissals during reanalysis.
 
 Exit: the core learning loop works end to end. This is the first useful personal release, not necessarily the complete MVP.
 
@@ -53,29 +59,35 @@ Exit: the core learning loop works end to end. This is the first useful personal
 
 - Add saved reading position and section navigation.
 - Add the approved display settings and vocabulary filters.
-- Add basic progress summaries with documented counting rules.
-- Verify agreed desktop/mobile and keyboard workflows.
-- Test overlaps, failure states, and Unicode edge cases.
+- Verify desktop-browser and keyboard workflows, accessible status indicators, and selection beyond the viewport.
+- Implement overlap precedence without losing inner terms or notes.
+- Benchmark prepared sections and local lookup on a reference machine.
+- Test failures and Unicode edge cases in both writing modes; furigana display remains deferred.
+- Add progress summaries only after the separate statistics discussion establishes their scope and counting rules.
 
 Exit: routine reading does not require database edits or developer intervention.
 
 ## 6. Prepare for regular use
 
 - Validate input limits and safe rendering.
-- Configure access protection for the chosen deployment.
-- Test backup, restoration, and container replacement.
+- Configure private-network access, password/session security, and local hostname guidance for `yomi.home.arpa`.
+- Provide manual backup download to the user device and validated restoration; make reinstallable dictionaries optional in archives.
+- Test snapshot consistency, restoration, and container replacement.
 - Document setup, updates, dictionary attribution, and recovery procedures.
 - Review all MVP acceptance scenarios.
 
 Exit: personal vocabulary is persistent, recoverable, and protected under the documented deployment assumptions.
 
-## Later work, ordered by user value
+## Later work
 
-- User-managed language profiles and additional analyzers.
-- External dictionary URL configuration and structured dataset imports.
-- CSV/TSV import first if useful; additional formats such as Yomitan through dedicated adapters.
-- Additional content formats such as EPUB and web pages.
+- Selective furigana display: any status-category combination and individual term overrides.
+- Responsive mobile layouts and later RTL-script support.
+- Imported-text editing with revisions and annotation relocation.
+- Additional specialized language analyzers; user-created language profiles are low priority.
+- External dictionary URL configuration, API adapters, expanded Yomitan compatibility, other file formats, and updates.
+- Web-page/PDF/video imports where useful; manga CBZ/CBR/image-based EPUB requires an image/OCR workflow, not merely image removal.
 - Vocabulary export and optional spaced repetition.
-- Optional audio attachments and, later, text/time alignment.
+- Optional audio with eventual text/time synchronization.
+- An explicitly invoked AI grammar-explanation assistant using existing context, analysis, lookup, and note operations; no placeholder implementation in MVP.
 
 These features are extension directions, not delivery commitments. A runtime plugin system, extra services, or a generic media framework is not required to keep these options open.
