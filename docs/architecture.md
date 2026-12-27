@@ -89,7 +89,7 @@ Written strings are lookup keys, not unique lexical identities. Each occurrence 
 
 Initially use Lute-like bidirectional status synchronization: a child with exactly one parent may opt into linking, enabled by default; zero/multiple parents disable linking. An explicit status change updates the connected linked family, not just descendants. Independent difficult forms must unlink first. Keep this policy in the vocabulary module, not duplicated in the frontend or analyzer. Parent topology remains directed and acyclic even though status updates are bidirectional.
 
-Full edge-transition behavior still needs fixtures; see [technical decisions](technical-decisions.md). The previously discussed one-way inheritance and explicit child overrides are not the selected default.
+Enabling a link adopts the parent's status; unlinking/removing it or adding a second parent preserves the child's current status. Retaining a link after parent replacement adopts the new parent's status. Preview consequences and add deeper-chain/transition fixtures. The previously discussed one-way inheritance and explicit child overrides are not the selected default. See [technical decisions](technical-decisions.md).
 
 ## Dictionary integration
 
@@ -117,17 +117,21 @@ Persistent data must survive container replacement. Manual backup creates a cons
 
 ## Account and statistics
 
-Use a single persistent account with password login and server-side sessions. Store a password hash using an established password-hashing implementation, never plaintext. Protect state-changing endpoints against CSRF, limit login attempts, and use appropriate session-cookie settings. Account provisioning and recovery details remain to be designed.
+Use a single persistent account with password login and server-side sessions. Provision it through a one-time first-run setup, then close account creation. Password recovery uses an administrator command inside the container, not public registration/reset flows. Store a password hash using an established password-hashing implementation, never plaintext. Protect state-changing endpoints against CSRF, limit login attempts, and use appropriate session-cookie settings. Design safe bootstrap access and the exact recovery interface during implementation.
 
 Personal vocabulary, preferences, reading activity, lookup history, and statistics belong to this identity. This is not authorization for multi-user registration. The MVP dashboard and counting policies are specified in [statistics](statistics.md).
 
 The reader reports qualified definition displays, not network requests or renders. Persist them idempotently in PostgreSQL with lexical identity, UTC time, and source context. Dictionary adapters return data but do not decide whether the user viewed it; presentation confirmation belongs at the reader/application boundary. External dictionary navigation is a separate signal.
 
-Vocabulary operations record status transitions and distinguish explicit changes from family synchronization. Reading activity tracks active time and confirmed volume separately from current position. Keep event sources and derived aggregates explicit; do not introduce a generic event-sourcing framework for this scope.
+Vocabulary operations record status transitions and distinguish explicit changes from family synchronization. Reading activity tracks active time and source-range volume credits with estimated/manual provenance separately from current position. Keep event sources and derived aggregates explicit; do not introduce a generic event-sourcing framework for this scope.
 
-Weekly rankings are on-demand queries over qualified displays, ordered by count per concrete term. Use the user's timezone for completed calendar-week boundaries, preserve unresolved activity separately, and do not aggregate arbitrary parents. Include Known, hide Ignored by default, and never mutate statuses from a report. A persisted presentation marker supports offering the prior week's report at the next visit without a scheduler.
+Keep reading eligibility in a configurable, testable policy independent of DOM measurement. The frontend measures eligible visibility and sequential progression over stable source fragments in horizontal/TBRL layouts; the application persists idempotent credits and validates source-range boundaries. Do not upload or persist every scroll event simply to support statistics. Explicit manual confirmation and corrections use the same coverage accounting to avoid double counting.
 
-Activity history, status provenance, timezone settings, and weekly presentation state belong in backups, even when report aggregates are reproducible. Dictionary removal must not destroy lookup identity or context.
+Reader settings expose tracking on/off, presets, per-language pace, minimum visible portion, idle timeout, indicators, and reset. Preset numerical values are prototype-tuned. Default idle pause is five minutes; only one active visible tab accrues time. Do not automatically learn reading speed from these estimates. Configuration affects future evaluation, not automatic historical recalculation. Position saving and vocabulary status operations are independent of this policy.
+
+Weekly rankings are on-demand queries over qualified displays, ordered by count per concrete term, latest lookup for equal counts, and stable identity as a final tie-breaker; paginate at 20 rows. Use Monday-through-Sunday weeks and the user's saved timezone, initialized once from the browser. Preserve unresolved activity separately and do not aggregate arbitrary parents. Include Known, hide Ignored by default, and never mutate statuses from a report. A persisted presentation marker supports offering the prior week's report at the next visit without a scheduler.
+
+Retain activity history without automatic expiry. Activity/credit provenance, heuristic settings, timezone, and weekly presentation state belong in backups, even when report aggregates are reproducible. Dictionary removal must not destroy lookup identity or context.
 
 ## Future AnkiConnect integration
 

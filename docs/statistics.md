@@ -25,9 +25,56 @@ All metrics are scoped to the user and language. Provide Today, Last 7 days, Las
 
 For Japanese, the primary reading-volume unit is canonical Unicode code points excluding whitespace; punctuation remains included. Word counts are optional analyzer-dependent estimates and must be labeled as such. Arbitrary multi-token terms and tokenization changes must not silently redefine historical reading totals.
 
-Opening or scrolling a document is not proof of reading. The exact read-confirmation workflow, reread boundaries, and idle-time threshold still need implementation decisions. Do not treat all imported or rendered text as read. Separate activity volume, unique coverage, and reading position; none is a substitute for the others.
+Opening or scrolling a document is not proof of reading. Automatic volume tracking is an estimate based on visibility time and sequential progress, not an assertion that the user understood the text. Do not treat all imported or rendered text as read. Separate activity volume, unique coverage, and reading position; none is a substitute for the others.
 
 Vocabulary status totals count personal term identities, not appearances in texts. They are not a claim about unique dictionary-form families or proficiency. Expose automatic family synchronization separately from explicit changes. A retry or a no-op status assignment must not produce another transition. Repeated changes to one term must not be presented as multiple newly learned unique words; distinguish event counts from distinct-term counts.
+
+## Automatic reading tracking
+
+Automatic tracking is enabled by default and can be disabled without losing manual confirmation. Its policy is configurable in reader settings, not hidden in code. Keep the initial algorithm deterministic; do not automatically learn a reading speed from statistics that the same heuristic generated.
+
+1. Divide canonical section text into stable logical fragments independent of visual lines, viewport size, font, or writing mode.
+2. Accumulate eligible visible time only while the reader is active and the required fraction of the fragment is visible.
+3. Derive a minimum exposure duration from fragment length and the configured reading pace.
+4. On sequential forward progress, credit only eligible fragments that were actually exposed long enough. Do not credit unseen intervening ranges after jumps, search navigation, or scrollbar dragging.
+5. Handle the last fragment through manual confirmation/completion when no further forward movement occurs.
+
+The same policy must work for horizontal text and TBRL. A setting controls visibility eligibility, not the physical scroll direction. Resizing, font changes, switching layout, restoring position, or changing tabs must not look like new reading progress.
+
+Source-range coverage, not screen coordinates or repeated timer expiry, prevents double counting. Returning to a credited range, reloading, or opening another tab must not add another first-read credit. Rereading uses an explicit action/session rather than being inferred from backtracking. The exact reread controls and fragment partitioning are implementation details to validate in the prototype.
+
+### User-facing settings
+
+| Setting | Behavior |
+| --- | --- |
+| Automatic reading tracking | Enable/disable estimated volume credit; manual confirmation always remains available |
+| Preset | Conservative / Balanced / Fast; initial default Balanced, with numerical values selected after prototype testing |
+| Reading pace | Expected rate per language; Japanese uses non-whitespace characters per minute |
+| Minimum visible portion | Required visible fraction before a fragment accumulates eligible exposure |
+| Idle timeout | Pause active-time and automatic exposure accounting after inactivity; initial default five minutes |
+| Show tracking indicators | Optional, unobtrusive credited/pending fragment indicators for understanding and tuning the heuristic |
+| Reset to defaults | Restore preset/default settings without rewriting reading history |
+
+Keep the common controls simple and place exact parameters under Advanced. Explain rate units and how pace affects the threshold. Do not require users to independently tune both reading pace and an equivalent per-fragment duration. Validate configuration ranges; numeric pace/visibility defaults and preset values require real-reading tests rather than invented accuracy claims.
+
+Only one active, visible reader tab may accrue active time at once. Idle or background time is excluded; return to active reading through user interaction/resume. Consulting the dictionary can contribute active study time, but must not multiply text exposure or credit the whole screen. Separate the time metric from volume eligibility. Fine-grained focus and dictionary-overlay behavior remains a prototype decision.
+
+### Manual control and history
+
+- **Mark read up to here** explicitly confirms a within-section prefix, with its scope visible before applying.
+- **Complete section** confirms the section, including the final fragment.
+- Manual confirmation credits only missing coverage; it does not add the section total again on top of automatic credits.
+- Provide a way to correct an erroneous reading credit; exact correction UI remains to be designed.
+- Reading position is saved independently and promptly, without waiting for exposure or confirmation.
+- Neither automatic nor manual reading confirmation changes vocabulary statuses. Scrolling never marks a word Known.
+- Configuration changes affect future evaluation only. Do not automatically recalculate history or retroactively credit old exposure under a new threshold.
+- Preserve credit provenance (estimated/manual/correction/reread) and enough policy/version information to interpret historical totals. Include settings and credits in backups.
+
+### LingQ reference and limits of evidence
+
+In [a 2022 team explanation](https://forum.lingq.com/t/updates-to-lingq-5/6285/76), LingQ described a minimum page dwell time derived from word count and a general average reading speed. [A 2024 support reply](https://forum.lingq.com/t/how-to-stop-automatic-word-reading-increase/638981/7) describes crediting the previous page when changing pages. These are historical explanations, not a complete specification of the current application.
+
+The [November 2026 Scroll Mode guide](https://forum.lingq.com/t/scroll-mode-in-the-reader/2622812) documents continuous text and deferred handling of blue-word statuses. It does not disclose an equivalent per-fragment reading-volume algorithm. Do not confuse vocabulary status handling with volume tracking or claim Yomi's visibility/progression heuristic is a verified copy of current LingQ behavior.
 
 ## What counts as a translation view
 
@@ -60,7 +107,7 @@ Viewing a dictionary definition must not force a term into Learning or require a
 
 ## Most looked-up terms
 
-Rank by the number of qualified definition displays in the selected period, descending. There is no hidden difficulty, frequency-normalization, or memory score. Tie-breaking may be deterministic, but must not be described as a different ranking metric.
+Rank by the number of qualified definition displays in the selected period, descending. There is no hidden difficulty, frequency-normalization, or memory score. Break equal counts by latest lookup first, then stable lexical identity for deterministic ordering. Show 20 rows per page with pagination.
 
 | Term     | Translation views | Distinct days | Current status |
 |----------|-------------------|---------------|----------------|
@@ -68,17 +115,19 @@ Rank by the number of qualified definition displays in the selected period, desc
 | 換える   | 8                 | 3             | Known          |
 | せっかく | 6                 | 2             | Learning       |
 
+Distinct days means the number of different local calendar dates with at least one qualified view in the selected period: ten views on one day is one distinct day; two views on each of five days is five. It does not affect ranking.
+
 Each row also exposes the latest lookup time and source contexts. Known terms remain eligible: repeated consultation can be useful even after a term was marked Known. Ignored terms are hidden by default, with a way to include them. Unresolved activity is shown separately, not merged into a resolved term's total.
 
 The report measures consultation, not retention. Frequent appearances, nuanced meanings, and curiosity can all produce repeated lookups. Do not automatically lower learning status, unlink terms, or create Anki notes from this signal.
 
 ## Weekly delivery
 
-Use the previous completed calendar week in the user's timezone, not a rolling seven-day interval. Keep this distinct from the dashboard's Last 7 days filter. The exact week-start convention remains an explicit setting/default to choose.
+Use the previous completed Monday-through-Sunday calendar week in the user's timezone, not a rolling seven-day interval. Keep this distinct from the dashboard's Last 7 days filter.
 
 On the first application visit after a week ends, offer that week's summary. Record whether it has been presented/dismissed so a rerender does not repeatedly show it. The report remains accessible on demand. No background scheduler, email, push service, or external infrastructure is needed in MVP; calculate it from stored events when requested.
 
-Persist UTC event timestamps and use local period boundaries for queries. Decide timezone-change behavior before implementation rather than mixing browser and server-local dates.
+Persist UTC event timestamps and use local period boundaries for queries. Initialize the timezone from the browser on first setup, save it in user preferences, and allow changes in settings rather than silently following every browser or server timezone change. Reporting/presentation behavior after an explicit timezone change still needs edge-case rules.
 
 ## Future AnkiConnect integration
 
@@ -96,7 +145,7 @@ AnkiConnect runs on the machine with Anki, which may not be the Linux Docker hos
 
 ## Persistence, recovery, and acceptance
 
-Reading activity, qualified views, external navigation events if collected, status-change provenance, timezone preference, and weekly-report presentation state are personal data. Include them in normal backup/restore. Reports can be computed projections; materialized aggregates must be rebuildable without losing source history.
+Reading activity and credit provenance, heuristic settings, qualified views, external navigation events if collected, status-change provenance, timezone preference, and weekly-report presentation state are personal data. Retain history without automatic expiry and include it in normal backup/restore. Reports can be computed projections; materialized aggregates must be rebuildable without losing source history. Explicit corrections are not permission to silently reclassify estimated credits as confirmed reading.
 
 Acceptance scenarios:
 
@@ -110,3 +159,9 @@ Acceptance scenarios:
 8. A weekly summary is offered after week end without a scheduler and remains accessible after dismissal.
 9. Status synchronization records affected terms with provenance but does not inflate explicit learning actions.
 10. Restore reproduces lookup totals and report presentation state, including history whose dictionary is no longer installed.
+11. Sequential eligible reading credits exposed fragments, but fast jumps do not credit skipped text; test Chrome and Firefox in both writing modes.
+12. Revisiting, reloading, resizing, changing writing mode, or opening another tab does not duplicate credited ranges or active time.
+13. Idle/background time stops accumulation. Dictionary consultation does not automatically credit an entire viewport.
+14. Manual prefix/section confirmation adds only missing coverage, including the final fragment, and never changes word statuses.
+15. Presets, advanced controls, indicators, tracking disable, and reset work without retroactively recalculating history.
+16. Distinct days counts local dates rather than views; ties use latest lookup, and weekly reports use Monday-through-Sunday boundaries.

@@ -23,8 +23,8 @@ This is a conceptual model, not a finalized SQL schema. Names and storage detail
 | `DictionaryEntry`          | Source-owned structured lexical data, where available                                                            |
 | `TermDictionaryEntry`      | Optional association between a personal term and dictionary entries                                              |
 | `ReadingProgress`          | Position within a document and section                                                                           |
-| `ReaderPreferences`        | Font size and horizontal/TBRL layout; future furigana preferences remain optional                                |
-| `ReadingActivity`          | Confirmed reading ranges/volume, reread activity, and active intervals, distinct from current position           |
+| `ReaderPreferences`        | Font size, horizontal/TBRL layout, tracking enable/preset, per-language pace, visibility/idle settings, and indicators |
+| `ReadingActivity`          | Source-range credits with estimated/manual/correction/reread provenance and active intervals, distinct from position |
 | `TranslationView`          | Idempotent qualified definition display with captured lexical identity, UTC time, and source context             |
 | `DictionaryNavigation`     | Separate external-lookup action, not proof of a translation display; collected only when supported               |
 | `TermStatusChange`         | Previous/new status, operation identity, and explicit versus family-synchronized provenance                      |
@@ -56,6 +56,8 @@ The diagram omits account ownership, activity records, and candidate association
 Kagome may produce multiple tokens for `食べなかった`; the user can still save the entire span as one term with `食べる` as a parent.
 
 The model must not enforce uniqueness solely on `(language, written text)`: homographs, readings, and distinct lexical identities may require separate terms. Surface forms are searchable aliases/candidates, not sufficient identity keys. Exact duplicate detection and dictionary-entry merging still need implementation rules.
+
+Do not create a separate personal term for every dictionary sense automatically. The user can explicitly create separate identities and choose relevant definitions when independent study is useful.
 
 ## Contextual disambiguation
 
@@ -91,13 +93,17 @@ The initial policy copies Lute's linked-family behavior:
 - A linked form cannot retain an independent explicit status. Disable linking before treating a difficult form separately.
 - Merely being a candidate for an unresolved occurrence never grants its status to that occurrence.
 
-Treat active status links as synchronization edges over the acyclic parent graph. Apply an explicit status change transactionally to the connected linked family, not through recursive frontend updates. Keep the policy isolated so future changes are local. Exact conflict handling when creating, replacing, or removing links requires fixtures before implementation; see [technical decisions](technical-decisions.md).
+Treat active status links as synchronization edges over the acyclic parent graph. Apply an explicit status change transactionally to the connected linked family, not through recursive frontend updates. Keep the policy isolated so future changes are local. Enabling a link adopts the parent's status; disabling/removing it, including by adding a second parent, preserves the child's current status. A replacement with linking retained adopts the new parent's status. Preview consequences before applying relationship changes and test deeper chains; see [technical decisions](technical-decisions.md).
 
 Vocabulary totals count personal term identities, not occurrences or arbitrary parent families. Record explicit changes separately from synchronized effects and distinguish repeated transition events from distinct terms entering Known. See [statistics](statistics.md); lookup ranking never changes status.
 
 ## Activity and lookup history
 
-Reading position does not prove a range was read. Keep confirmed reading activity, unique coverage, rereads, and active intervals distinct. For Japanese, preserve non-whitespace code-point counts as the primary volume metric; token-derived word counts are estimates and must not silently rewrite history after reanalysis.
+Reading position does not prove a range was read. Keep estimated/manual credits, unique coverage, explicit rereads, corrections, and active intervals distinct. For Japanese, preserve non-whitespace code-point counts as the primary volume metric; token-derived word counts are estimates and must not silently rewrite history after reanalysis.
+
+Stable logical tracking fragments reference canonical source ranges, not DOM lines, token IDs, page numbers, or physical scroll coordinates. Fragment granularity is an implementation choice; it does not require persisting high-frequency viewport telemetry. Persist credited ranges and enough policy/version metadata to interpret them. Deduplicate overlapping first-read credits across retries, tabs, reloads, and manual completion. Explicit rereads are separate from first-read coverage.
+
+Tracking configuration is user-owned and backed up, with per-language pace and configurable enable/preset/visibility/idle/indicator settings. Changing it affects future evaluations only; historical credits keep their provenance and must not be reclassified or recalculated automatically. Unsaved exposure accumulation is not itself authoritative read coverage.
 
 A `TranslationView` represents one successful user-requested display, not a click or a dictionary fetch. Use a logical display/event identifier to deduplicate delivery. Record the captured lexical identity when resolved, surface text, language, UTC time, and section/range context. A saved `Term` reference may be absent when the user has not added the entry to personal vocabulary; a durable dictionary-backed identity and history representation must still support ranking without forcing a Learning status.
 

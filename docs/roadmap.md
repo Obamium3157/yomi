@@ -6,7 +6,7 @@ This is an ordered delivery plan, not an estimate or a record of completed work.
 
 - Review requirements and resolve the blocking items in [open questions](open-questions.md).
 - Turn the agreed TXT/EPUB, TBRL, ambiguity, and bidirectional status rules into acceptance fixtures.
-- Resolve link-transition edge cases without reopening the agreed family-sync default.
+- Add fixtures for accepted parent-wins-on-link and preserve-on-unlink rules, second-parent disabling, replacement, and deeper-chain effects.
 - Turn the agreed reading/lookup metrics and weekly report rules into acceptance fixtures; settle remaining counting and identity details.
 
 Exit: a coherent, reviewable MVP scope without contradictory learning-state rules.
@@ -17,6 +17,7 @@ Exit: a coherent, reviewable MVP scope without contradictory learning-state rule
 - Test dictionary forms and multi-token parent suggestions on representative Japanese passages.
 - Validate code-point source coordinates and UTF-8/UTF-16 conversion.
 - Prototype sub-token and multi-token selection, including scrolling in horizontal and TBRL modes.
+- Prototype configurable visibility/progression tracking in desktop Chrome and Firefox, including presets, indicators, jumps, dictionary consultation, and manual confirmation. Tune fragment size and numeric defaults using real reading rather than claiming precise detection.
 - Test ambiguous forms such as `かえる` without inheriting Known from a candidate.
 - Validate the JMdict-derived Yomitan dictionary import path and supported schema subset; record source metadata without a separate license-audit milestone.
 - Prototype EPUB text extraction and ruby cleanup; verify TXT cleanup previews.
@@ -31,6 +32,7 @@ Exit: representative forms connect to `食べる`, uncertain cases permit manual
 - Define initial API contracts and persistent storage locations.
 - Establish language profiles and adapter boundaries.
 - Add one persistent account, password login, sessions, and protected application endpoints.
+- Provide one-time first-run account setup and an administrator password-recovery command.
 
 Exit: one documented startup workflow loads the UI and reaches the backend and database.
 
@@ -52,6 +54,7 @@ Exit: a user can import a Japanese passage and look up a fragment or whole multi
 - Create parents inline and navigate between related term cards.
 - Implement New/Learning/Known/Ignored and optional single-parent bidirectional synchronization as in Lute.
 - Verify linked sibling updates, multi-parent disabling, and independent unlinked forms.
+- Preview relationship-change consequences and test parent adoption, retained unlink status, and parent replacement.
 - Preserve manual choices and scoped suggestion dismissals during reanalysis.
 - Record explicit versus synchronized status changes for statistics without treating family propagation as independent learning actions.
 
@@ -61,13 +64,16 @@ Exit: the core learning loop works end to end. This is the first useful personal
 
 - Add saved reading position and section navigation.
 - Add the approved display settings and vocabulary filters.
-- Verify desktop-browser and keyboard workflows, accessible status indicators, and selection beyond the viewport.
+- Verify Chrome/Firefox desktop and keyboard workflows, accessible status indicators, and edge auto-scroll for selections in both writing modes. Mobile Safari remains deferred.
 - Implement overlap precedence without losing inner terms or notes.
 - Benchmark prepared sections and local lookup on a reference machine.
 - Test failures and Unicode edge cases in both writing modes; furigana display remains deferred.
-- Add the per-language reading/vocabulary dashboard, confirmed volume/rereads, active time, and material completion using the agreed [statistics scope](statistics.md).
+- Add the per-language reading/vocabulary dashboard, estimated/manually confirmed volume, explicit rereads, active time, and material completion using the agreed [statistics scope](statistics.md).
+- Add tracking enable/disable, Conservative/Balanced/Fast presets, per-language pace, Advanced visibility/idle settings, optional indicators, reset, manual confirmation, and correction UI.
+- Prevent duplicate read credits on reloads/backtracking/layout changes or completion, use one active visible tab, and keep historical credits unchanged when settings change. Distinguish estimated/manual provenance and explicit rereads.
 - Add Most looked-up terms by display count, context access, Known inclusion, and default Ignored exclusion; preserve unresolved lookup activity separately.
 - Offer completed-week summaries at the next visit using the user timezone, without a scheduler; keep on-demand reports accessible.
+- Use Monday-through-Sunday weeks, browser-initialized saved timezone, 20-row pagination, latest-lookup tie-breaking, and no automatic history expiry.
 
 Exit: routine reading does not require database edits or developer intervention.
 
@@ -77,7 +83,7 @@ Exit: routine reading does not require database edits or developer intervention.
 - Configure private-network access, password/session security, and local hostname guidance for `yomi.home.arpa`.
 - Provide manual backup download to the user device and validated restoration; make reinstallable dictionaries optional in archives.
 - Test snapshot consistency, restoration, and container replacement.
-- Verify backup/restore of reading and lookup history, status provenance, timezone, and weekly-report presentation state, including removed dictionary sources.
+- Verify backup/restore of reading/lookup history, credit and status provenance, heuristic settings, timezone, and weekly-report presentation state, including removed dictionary sources.
 - Document setup, updates, dictionary attribution, and recovery procedures.
 - Review all MVP acceptance scenarios.
 

@@ -18,8 +18,9 @@ The main workflow is to import a text, read it with dictionary assistance, selec
 - New, Learning, Known, and Ignored statuses, initially synchronized like Lute for linked single-parent terms.
 - Context-specific term disambiguation: an unresolved `かえる` must not become Known just because `変える` is Known.
 - User-installed Yomitan-format dictionaries, safe Markdown notes, and manual backup/restore.
-- Desktop-browser use on a private network, protected by a single-user login.
+- Desktop Chrome and Firefox use on a private network, protected by a single-user login.
 - Per-language reading and vocabulary statistics, translation-view history, and a weekly Most looked-up terms report ranked by display count.
+- Configurable estimated reading tracking based on visibility time and sequential progress, with presets, advanced settings, optional indicators, and manual confirmation.
 
 These are planned features, not implemented functionality. See the documentation for scope, behavior, and remaining questions.
 

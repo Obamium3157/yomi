@@ -12,7 +12,7 @@ Provide a personal reading workspace for learning languages through imported tex
 
 - One user with a login and password; no registration, sharing, roles, or collaboration.
 - English interface and English dictionary definitions.
-- Desktop-browser use; responsive mobile layouts are deferred.
+- Desktop Chrome and Firefox; mobile Safari and responsive mobile layouts are deferred.
 - Go modular monolith, React frontend, PostgreSQL, and Docker Compose on Linux.
 - Private-network deployment with a configurable local hostname; `yomi.home.arpa` is the recommended alias.
 - A persistent user identity for vocabulary, settings, reading activity, and lookup statistics.
@@ -37,6 +37,10 @@ Provide a personal reading workspace for learning languages through imported tex
 - Provide horizontal reading and TBRL (`vertical-rl`): characters flow top to bottom and columns advance right to left.
 - Preserve canonical punctuation, whitespace, and line breaks after import cleanup.
 - Offer font-size settings, section navigation, and saved position independent of layout.
+- Estimate read volume from eligible visibility time and sequential progress, with stable source fragments, no credit for skipped ranges, and no duplicate credit on revisits/reloads/layout changes.
+- Make tracking conveniently configurable: enable/disable, Conservative/Balanced/Fast presets, per-language reading pace, minimum visible portion, idle timeout, optional credited/pending indicators, and reset. Exact parameters belong under Advanced.
+- Keep manual Mark read up to here and Complete section actions available; add only missing coverage. Save position independently and never change term statuses from scrolling or read confirmation.
+- Label automatic volume as estimated. Apply setting changes only to future evaluation, without automatically recalculating history.
 - Do not display furigana in MVP. Reading information may still be available in the dictionary panel.
 
 ### Terms, parents, and statuses
@@ -50,12 +54,14 @@ Provide a personal reading workspace for learning languages through imported tex
 - Initially copy Lute's status-link behavior: optional bidirectional synchronization, enabled by default for a single parent and disabled for zero or multiple parents.
 - Keep difficult forms independent by disabling their status link; there is no independent status override while a form remains linked.
 - Keep the synchronization policy isolated so it can be revised later.
+- When enabling a status link, the child takes the parent's status; when disabling/removing the link or adding a second parent, retain the child's current status. Preview status consequences before saving relationship changes.
 
 ### Ambiguous terms
 
 - Separate surface text, lexical identity, candidate matches, and the term chosen for one occurrence.
 - Permit contextual selection among `変える`, `買える`, and `替える` for surface text `かえる`; `買える` may additionally connect to `買う`.
 - Apply the same mechanism to other languages and homographs.
+- Distinct senses are not automatically separate personal terms; allow the user to create a separate entry and select definitions when needed.
 - An unresolved occurrence displays New with a separate ambiguity indicator, not Known because one candidate is Known.
 - Resolving one occurrence does not globally resolve all equal strings. Automatic binding is allowed only when unambiguous and must not override a manual choice.
 
@@ -82,6 +88,8 @@ Provide a personal reading workspace for learning languages through imported tex
 - Offer the previous calendar week's report on the first application visit after that week ends, using the user's timezone. Reports are also available on demand; no email or scheduler is required.
 - Separate external dictionary navigation from verified in-app translation displays.
 - Persist events idempotently and include activity history and report state in backups.
+- Use Monday-through-Sunday weeks and a saved browser-initialized timezone, 20 report rows per page, latest-lookup tie-breaking, and no automatic history expiry. Distinct days counts local lookup dates and does not change ranking.
+- Initially pause after five minutes idle and allow active-time accrual from only one active visible tab. Reading pace and visibility thresholds remain prototype-tuned settings, not claimed measures of comprehension.
 - See [statistics](statistics.md) for counting rules, examples, and acceptance scenarios.
 
 ### Backup and restore

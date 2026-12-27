@@ -1,6 +1,6 @@
 # Reader behavior
 
-MVP target: desktop browsers, with horizontal text and TBRL. Features described here are planned, not implemented.
+MVP target: desktop Chrome and Firefox, with horizontal text and TBRL. Mobile Safari is deferred with mobile adaptation. Features described here are planned, not implemented.
 
 ## Two independent entry points
 
@@ -50,6 +50,8 @@ Context note: ...
 
 The link checkbox is enabled only with exactly one parent and is checked by default. It controls bidirectional family synchronization, not one-way inheritance. A form must be unlinked to have an independent status; adding a second parent disables linking. See [technical decisions](technical-decisions.md).
 
+Enabling a link makes the child take the parent's status; disabling/removing a link or adding a second parent preserves the child's current status. Preview affected statuses before saving relationship changes. A parent replacement that leaves linking enabled adopts the new parent's status rather than silently updating the new parent from the old child status.
+
 Parent tags are navigable to their term cards. A new parent's details must be user-controlled; automatic copying of every child field is not required.
 
 ## Parent suggestions
@@ -79,6 +81,8 @@ For `かえる`, show candidate interpretations such as `変える`, `買える`
 Before a choice is made, display New and an ambiguity marker, even if a candidate is Known. Ambiguity is not an additional learning status. After the user chooses a term, show that term's status for this occurrence only. Do not apply a choice to every equal surface string.
 
 Automatic binding is allowed when unambiguous. Manual bindings always win. Parent suggestions and competing lexical candidates are different lists and must not be conflated.
+
+Do not automatically split every dictionary sense into a personal term. Allow user-created separate entries and definition selection where different interpretations need independent study.
 
 ## Layout, ranges, and overlaps
 
@@ -124,11 +128,30 @@ Opening a definition does not require saving a term, marking it Learning, or low
 
 The statistics screen provides on-demand reports. At the first visit after a calendar week ends, offer the prior week's Most looked-up terms report, using the user timezone and a persistent presentation marker. It ranks by count, includes Known terms, hides Ignored by default, and opens source contexts. This is a consultation-frequency report, not a memory assessment.
 
-Track active reading time separately from panel-open events; exclude background and idle periods. Scrolling or rendering a passage must not automatically count it as read. Precise confirmation and idle rules remain to be specified.
+Track active reading time separately from panel-open events; exclude background and idle periods. Only one active visible tab accrues time; the initial idle timeout is five minutes and is configurable. Visibility or scrolling alone is not sufficient to credit reading volume.
+
+## Configurable reading tracking
+
+Estimate read coverage using time of eligible visibility together with sequential forward progress over stable logical source fragments. Do not equate scroll distance with read text or infer unseen ranges from a jump. Apply the same source-based rules to horizontal and TBRL modes.
+
+Default to automatic tracking with manual controls always available. Reader settings offer:
+
+- **Automatic reading tracking** on/off.
+- **Conservative / Balanced / Fast** presets; numerical parameters are tuned in the prototype, with Balanced as the initial default.
+- **Reading pace**, separately per language; Japanese uses non-whitespace characters per minute.
+- **Minimum visible portion** and **Idle timeout** under Advanced.
+- **Show tracking indicators** for unobtrusive credited/pending fragment feedback.
+- **Reset to defaults**, without resetting reading history.
+
+Derive exposure duration from fragment length and configured pace, rather than asking users to tune equivalent pace and duration fields independently. Do not automatically calibrate pace from the same uncertain reading estimates. Switching settings affects subsequent evaluation only; do not reprocess past exposure to change historical totals.
+
+**Mark read up to here** confirms a section prefix; **Complete section** confirms the whole section, including the final fragment. Make the action scope clear. Both add only uncovered ranges, so completion cannot double-charge previously estimated volume. Provide a correction path for wrong credits. Neither manual confirmation nor scrolling changes word statuses.
+
+Save reading position promptly regardless of tracking mode. Revisit/reload, font or viewport changes, and writing-mode switches must not duplicate credits. Rereading uses an explicit action/session rather than ordinary backward navigation. Dictionary consultation can count as active study time, but must not automatically credit every visible fragment. See [statistics](statistics.md) for the canonical counting policy and remaining tuning details.
 
 ## Keyboard, accessibility, and performance
 
-Provide keyboard access to lookup, panels, and status changes; retain visible focus and avoid intercepting shortcuts while typing notes. Do not communicate status through color alone. Exact bindings and the desktop browser test matrix remain implementation details.
+Provide keyboard access to lookup, panels, and status changes; retain visible focus and avoid intercepting shortcuts while typing notes. Do not communicate status through color alone. Test desktop Chrome and Firefox; exact supported versions and bindings remain implementation details. Selection at the edge should auto-scroll the reader without breaking the selection in either writing mode.
 
 Prototype targets: open a prepared section of 50,000 code points in approximately one second and complete local lookup in approximately 200 ms on an agreed reference machine. These targets exclude initial import/analysis and are not measured guarantees. Check both writing modes before introducing virtualization. Mobile gestures and responsive layouts are deferred.
 
@@ -150,3 +173,6 @@ Prototype targets: open a prepared section of 50,000 code points in approximatel
 14. Count one qualified view across source-tab changes, rerenders, and delivery retries; count a deliberate reopening again.
 15. View two homograph definitions and verify separate identities and contexts in reports, without forced vocabulary/status changes.
 16. Offer the completed-week report once without a scheduler and retain access after dismissal. Additional statistics scenarios are listed in [statistics](statistics.md).
+17. Tune tracking through presets/Advanced and inspect optional indicators without any code changes or historical recalculation.
+18. Scroll normally, jump, backtrack, reload, and change layout; credit eligible sequential coverage only once. Complete manually without duplicating that coverage.
+19. Disable tracking and verify manual confirmation, position saving, dictionary lookup tracking, and unchanged vocabulary statuses still work.
