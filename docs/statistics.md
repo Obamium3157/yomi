@@ -148,6 +148,8 @@ AnkiConnect runs on the machine with Anki, which may not be the Linux Docker hos
 
 Reading activity and credit provenance, heuristic settings, qualified views, external navigation events if collected, status-change provenance, timezone preference, and weekly-report presentation state are personal data. Retain history without automatic expiry and include it in normal backup/restore. Reports can be computed projections; materialized aggregates must be rebuildable without losing source history. Explicit corrections are not permission to silently reclassify estimated credits as confirmed reading.
 
+Document and personal-term lifecycle effects on current vocabulary totals, historical events, contexts, report links, and recovery follow the [archiving and deletion policy](domain-model.md#archiving-and-deletion-policy), including its acceptance coverage; do not define a separate trash/deletion/archive-counting policy here.
+
 Acceptance scenarios:
 
 1. One successful definition opening plus rerenders/retries yields one view; closing and reopening yields two.

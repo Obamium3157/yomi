@@ -45,6 +45,7 @@ The product discussion has happened; MVP metrics and lookup ranking are specifie
 
 ## Deferred feature details
 
+- Before adding permanent document/term deletion or term-Trash purging, decide how dependent annotations, parent links, contexts/snapshots, history, and report references are removed, retained, or anonymized. Reversible MVP operations are already defined in the [archiving and deletion policy](domain-model.md#archiving-and-deletion-policy).
 - Which external dictionary URL and API adapters should follow local lookup?
 - Which Yomitan extensions or additional dictionary formats matter next?
 - How should future per-term furigana overrides interact with status-category filters when statuses change?

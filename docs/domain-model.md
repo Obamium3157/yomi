@@ -9,11 +9,11 @@ This is a conceptual model, not a finalized SQL schema. Names and storage detail
 | `User`                     | Single persistent account identity, password hash, and ownership of personal state                               |
 | `Session`                  | Revocable authenticated session for the single user                                                              |
 | `Language`                 | Internal identity, display name, optional BCP 47 tag, direction, analyzer configuration, and display preferences |
-| `Document`                 | Title, language, source metadata, and reading state                                                              |
+| `Document`                 | Title, language, source metadata, reading state, and independent archive state |
 | `DocumentSection`          | Ordered immutable canonical text produced by import; source file retained separately                             |
 | `Analysis`                 | Analyzer identity/version, configuration, relevant resource versions, and processing state for a section         |
 | `Token`                    | Analysis-specific source range and optional reading, dictionary-form candidates, and grammatical metadata        |
-| `Term`                     | Personal word, fragment, or expression in one language, with learning state and user-owned information           |
+| `Term`                     | Personal word, fragment, or expression in one language, with learning state, user-owned information, and reversible trash state |
 | `TermParent`               | Directed relationship from a child term to a parent term; linking eligibility depends on parent count            |
 | `Occurrence`               | Source range with resolution state, candidate terms, and an optional chosen term; automatic/manual provenance    |
 | `ParentSuggestion`         | Derived candidate parent information; persistence is optional                                                    |
@@ -169,6 +169,37 @@ Overlapping occurrences and notes are allowed. Manual bindings take priority ove
 Term notes express general user knowledge. Context notes refer to any particular text range, including multiple paragraphs, and can exist without a saved term. They cannot span sections. Store Markdown source and render it safely without arbitrary HTML.
 
 Dictionary definitions are not user notes. Related parents' definitions can be displayed without copying records. Personal terms and notes must survive dictionary removal; dangling source references must be handled explicitly.
+
+## Archiving and deletion policy
+
+MVP supports reversible **document archiving** and **personal-term removal to Trash**, not permanent deletion. Terms are not archived: removal deactivates the personal entry and its live relationships, rather than merely hiding it. Archive/trash state is separate from the four learning statuses. Do not implement cascading physical deletion or expose permanent-delete/empty-trash controls or endpoints without a separately agreed policy.
+
+### Document archiving
+
+- **Archive / Unarchive** changes the document's archive state independently of reading completion. A partially read document may be archived; archiving does not mark it complete.
+- Hide archived documents from the default library list, provide an **Archived** filter, and allow explicit unarchiving. Opening a source context from history or a report must not silently unarchive its document.
+- Preserve the document's canonical sections, uploaded source, reading position/state, occurrences, contextual notes, and term references. Context links from vocabulary and reports remain usable and identify the archived source where relevant.
+- Archiving a document does not archive or remove its personal terms, term notes, parents, or dictionary associations, and does not change learning statuses or synchronization. Terms can be shared across documents.
+- Preserve reading/lookup events, status history, and report references; archiving itself neither adds reading activity nor subtracts or reattributes historical statistics. This policy does not redefine the normal qualification rules for later reading or lookup actions.
+- Persist archive state as personal data and include archived content/state in backup/restore. Archiving is a library-organization action, not data cleanup or storage reclamation.
+- The permanent-deletion exclusion does not prohibit editing/clearing notes or removing parent relationships through their agreed editing workflows. Those actions are not deletion of the containing document or personal term.
+
+Acceptance coverage: archive an unfinished document and verify default-list hiding, Archived filtering, unchanged progress/notes/term relationships/statistics, and working context links; unarchive it and verify state restoration. Backup/restore must preserve both archived and active documents.
+
+### Personal-term trash and restoration
+
+- **Delete term** moves a saved personal term to **Trash** after confirmation. It is a reversible vocabulary operation, not a way to delete a source dictionary entry. Provide a Trash view and **Restore term**; no automatic purge is performed.
+- Exclude trashed entries from the active vocabulary list, current vocabulary counts, automatic personal-term matching/highlighting, and parent selection. Do not change their retained learning status to Ignored. Source dictionary lookup remains available without reactivating the personal entry.
+- Remove all live occurrence bindings to the term while preserving canonical text, contextual ranges, and contextual notes. Those occurrences no longer resolve to the removed entry; its retained historical references must not reactivate it through reanalysis or navigation.
+- Detach both the term's parents and its children's links to it atomically, using the [relationship-transition rules](#relationship-transitions). Preserve the current statuses of surviving terms, including linked descendants; do not propagate the removed term's status. Preview affected bindings/relationships before confirmation.
+- Retain the term record, its own definitions, reading, notes, dictionary references, and pre-removal status for recovery and historical display, but none of these retained references acts as a live parent or occurrence binding.
+- Preserve lookup/reading events and status history without subtracting or reassigning them. Historical report links remain usable and identify the term as deleted/in Trash. Removal/restoration changes current active-vocabulary totals, not past learning events; it is not itself a learning-status transition or a newly learned/created term.
+- **Restore term** reactivates the same identity with its retained personal data/status. Do not automatically restore previous parents, children's links, status synchronization, or occurrence bindings: the surrounding vocabulary and interpretations may have changed. Reattachment is an explicit subsequent edit under the existing rules, not a replay of old links.
+- Removal and restoration are idempotent application operations. Commit lifecycle changes and required detachments together or leave them all unchanged; preserve Trash contents/state through backup/restore. Do not automatically merge a separately created same-spelling term during restoration.
+
+Acceptance coverage: remove an accidentally created term and verify active-list/count/matching exclusion, detached occurrences with intact context notes, and preserved historical links/data. Test incoming and outgoing parent detachments, including a surviving child reduced from multiple parents to one, under the linked transition policy. Restore the term and verify the same identity/data without resurrecting old relationships or bindings. Verify rollback/retries and backup/restore, no auto-purge, and no permanent-delete or term-archive operations in the MVP UI/API.
+
+Future permanent deletion requires explicit rules for dependent annotations, context retention or snapshots, parent links, historical events, and report references. Do not infer destructive defaults from foreign-key configuration.
 
 ## Derived and authoritative data
 

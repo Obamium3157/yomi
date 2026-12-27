@@ -41,13 +41,15 @@ Exit: a user can import a Japanese passage and look up a fragment or whole multi
 - Complete the [full editor](frontend-design.md#full-term-editor), including parent suggestions, inline creation/navigation, explicit commit/discard, and dirty-edit protection.
 - Implement and transactionally verify the complete [status/relationship policy](domain-model.md#learning-state), consequence previews, and explicit versus synchronized provenance.
 - Verify manual choices and scoped suggestion dismissals survive reanalysis.
+- Deliver confirmed term removal, Trash, and restoration; verify the [term lifecycle policy and acceptance coverage](domain-model.md#personal-term-trash-and-restoration) rather than implementing physical deletion.
 
 Exit: the core learning loop works end to end. This is the first useful personal release, not necessarily the complete MVP.
 
 ## 5. Complete reader usability
 
 - Add saved reading position and section navigation.
-- Add the approved display settings and vocabulary filters.
+- Deliver document archive/unarchive and Archived filtering, and verify vocabulary/report context access under the [archiving policy and acceptance coverage](domain-model.md#archiving-and-deletion-policy).
+- Implement the reader settings specified in [Reader behavior](reader.md) and [User-facing settings](statistics.md#user-facing-settings).
 - Apply [visual review criteria](frontend-design.md#review-criteria); verify desktop Chrome/Firefox, keyboard/accessibility, edge selection scrolling, failure/Unicode cases, and overlap precedence in both writing modes.
 - Benchmark prepared sections and local lookup against the [prototype targets](reader.md#keyboard-accessibility-and-performance).
 - Deliver the full [statistics scope](statistics.md): dashboard, tracking settings/indicators, manual/correction/reread controls, deduplicated coverage/active time, rankings, and weekly/on-demand reports. Verify its defaults and acceptance scenarios rather than redefining them here.

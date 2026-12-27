@@ -27,6 +27,7 @@ Provide a personal reading workspace for learning languages through imported tex
 
 - Import pasted text, UTF-8 `.txt`, and text-based EPUB without DRM.
 - Store titles, language, source metadata, ordered sections, reading state, and reading position.
+- Provide document Archive/Unarchive and an Archived library filter under the [archiving and deletion policy](domain-model.md#archiving-and-deletion-policy).
 - Extract EPUB text in spine order, retaining chapter and paragraph structure rather than reproducing publisher layout.
 - Exclude images from the initial text reader. Image-only publications require later OCR support.
 - Provide built-in furigana removal during import, before source ranges are assigned.
@@ -49,6 +50,7 @@ Provide a personal reading workspace for learning languages through imported tex
 ### Terms, parents, and statuses
 
 - Save words, fragments, and multiword expressions with context.
+- Allow mistaken personal entries to be removed to Trash and restored under the [personal-term lifecycle policy](domain-model.md#personal-term-trash-and-restoration).
 - Suggest parents automatically, but require confirmation before saving permanent relationships.
 - Let the user assign, replace, or remove one or more parents and create new parents inline.
 - Connect forms such as `食べたい` and `食べなかった` through `食べる`.
@@ -95,6 +97,7 @@ Provide a personal reading workspace for learning languages through imported tex
 - Full EPUB layout fidelity and image-based reading.
 - Full Yomitan compatibility, arbitrary dictionary formats, and automatic dictionary updates.
 - Editing imported canonical text and migrating existing annotations.
+- Permanent deletion of documents or personal terms, emptying/auto-purging term Trash, and term archiving; reversible term removal is included under the [data-lifecycle boundary](domain-model.md#archiving-and-deletion-policy).
 
 ## Nonfunctional requirements
 

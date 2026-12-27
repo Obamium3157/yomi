@@ -10,6 +10,8 @@ Lookup works immediately without requiring a personal-term save or status change
 
 A lightweight near-word preview can expand into the full panel without blocking native selection. Preserve its logical lookup identity across surfaces under the [translation-view policy](statistics.md#what-counts-as-a-translation-view).
 
+For saved personal entries, expose a separately confirmed **Delete term** action and access to Trash/restoration under the [term lifecycle policy](domain-model.md#personal-term-trash-and-restoration). Use that policy for affected bindings, parent links, historical views, and restore behavior rather than treating deletion as a status selection or an ordinary field Save. Unsaved new-term drafts can still be cancelled without creating a vocabulary entry.
+
 ## Two independent entry points
 
 ### Click an analyzed word
