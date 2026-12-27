@@ -65,5 +65,5 @@ Read [docs/frontend-design.md](docs/frontend-design.md) and the project-local [s
 
 - `go test ./...`, `go vet ./...`, `go build ./...`; use `go test -race ./...` where supported.
 - `go run github.com/sqlc-dev/sqlc/cmd/sqlc@v1.30.0 generate`; commit regenerated `internal/database/dbsql` files with their SQL inputs.
-- `go run github.com/getkin/kin-openapi/cmd/validate@v0.133.0 api/openapi.json` validates the initial contract.
+- `go run github.com/getkin/kin-openapi/cmd/validate@v0.133.0 api/openapi.yml` validates the initial contract.
 - `docker compose -p yomi-integration -f compose.test.yaml up --abort-on-container-exit --exit-code-from test` runs tests with disposable PostgreSQL; then `docker compose -p yomi-integration -f compose.test.yaml down` removes the test containers. Integration tests skip without `TEST_DATABASE_URL`; see [backend development](docs/backend-development.md).

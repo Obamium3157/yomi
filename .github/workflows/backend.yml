@@ -39,7 +39,7 @@ jobs:
       - run: go test -race -count=1 ./...
       - run: go build ./...
       - name: Validate OpenAPI
-        run: go run github.com/getkin/kin-openapi/cmd/validate@v0.133.0 api/openapi.json
+        run: go run github.com/getkin/kin-openapi/cmd/validate@v0.133.0 api/openapi.yml
       - name: Compose smoke test
         env:
           POSTGRES_PASSWORD: ${{ github.run_id }}-${{ github.run_attempt }}-disposable

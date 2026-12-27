@@ -2,7 +2,7 @@
 
 ## Implemented boundary
 
-`cmd/yomi` runs the infrastructure API using `net/http`, JSON `slog` logging, and a `pgx` connection pool. No frontend, account, product schema, or feature endpoints exist. The initial [OpenAPI contract](../api/openapi.json) documents the health operations and common error shape.
+`cmd/yomi` runs the infrastructure API using `net/http`, JSON `slog` logging, and a `pgx` connection pool. No frontend, account, product schema, or feature endpoints exist. The initial [OpenAPI contract](../api/openapi.yml) documents the health operations and common error shape. Maintain this contract in YAML; JSON remains the API response format.
 
 The initial migration creates only the `yomi` PostgreSQL namespace. With the default PostgreSQL search path, Goose stores migration history in `public.goose_db_version`. This is not a commitment to a product data model. Future product migrations must be separate, explicit SQL files.
 
@@ -76,10 +76,12 @@ go test ./...
 go test -race ./...
 go vet ./...
 go build ./...
-go run github.com/getkin/kin-openapi/cmd/validate@v0.133.0 api/openapi.json
+go run github.com/getkin/kin-openapi/cmd/validate@v0.133.0 api/openapi.yml
 ```
 
 Run `gofmt` on changed Go files. `go test` without `TEST_DATABASE_URL` **skips PostgreSQL integration tests**, but still runs configuration, HTTP, contract, cancellation, and shutdown tests. A passing unit-only run is not proof of database/container behavior.
+
+The contract test loads and validates the YAML document using `kin-openapi` v0.133.0, the same version as the CLI validator above. This is a test dependency, not a runtime API layer. The test also checks documented health operations and actual successful HEAD responses; it does not validate all HTTP response bodies against their schemas.
 
 To run all tests against a fresh disposable PostgreSQL server:
 
