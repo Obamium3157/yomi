@@ -20,6 +20,7 @@ Go application
   - Personal terms and parent relationships
   - Language profiles and analysis adapters
   - Dictionary sources and lookup adapters
+  - Reading/lookup statistics and weekly reports
   - Backup and restore
           |
           +-- PostgreSQL
@@ -39,7 +40,7 @@ Go serves the compiled React/TypeScript frontend and a same-origin REST API docu
 | Dictionaries | Source configuration, dataset import, and lookup                              |
 | Vocabulary   | Terms, parent relationships, learning states, and vocabulary notes            |
 | Reader       | Text ranges, occurrence bindings, contextual notes, and reader-facing queries |
-| Statistics   | Language-scoped progress summaries; exact counting rules remain open          |
+| Statistics   | Reading activity, vocabulary changes, translation-view events, weekly ranking |
 | Backups      | Consistent archive creation, browser download, validation, and restoration    |
 
 Modules should own their behavior and expose explicit operations. Avoid a generic framework or runtime plugin infrastructure before there is a concrete need.
@@ -118,7 +119,21 @@ Persistent data must survive container replacement. Manual backup creates a cons
 
 Use a single persistent account with password login and server-side sessions. Store a password hash using an established password-hashing implementation, never plaintext. Protect state-changing endpoints against CSRF, limit login attempts, and use appropriate session-cookie settings. Account provisioning and recovery details remain to be designed.
 
-Personal vocabulary, preferences, reading progress, and future statistics belong to this identity. This is not authorization for multi-user registration. Discuss detailed statistics and counting requirements with the user separately before implementing them; do not infer a full analytics schema now.
+Personal vocabulary, preferences, reading activity, lookup history, and statistics belong to this identity. This is not authorization for multi-user registration. The MVP dashboard and counting policies are specified in [statistics](statistics.md).
+
+The reader reports qualified definition displays, not network requests or renders. Persist them idempotently in PostgreSQL with lexical identity, UTC time, and source context. Dictionary adapters return data but do not decide whether the user viewed it; presentation confirmation belongs at the reader/application boundary. External dictionary navigation is a separate signal.
+
+Vocabulary operations record status transitions and distinguish explicit changes from family synchronization. Reading activity tracks active time and confirmed volume separately from current position. Keep event sources and derived aggregates explicit; do not introduce a generic event-sourcing framework for this scope.
+
+Weekly rankings are on-demand queries over qualified displays, ordered by count per concrete term. Use the user's timezone for completed calendar-week boundaries, preserve unresolved activity separately, and do not aggregate arbitrary parents. Include Known, hide Ignored by default, and never mutate statuses from a report. A persisted presentation marker supports offering the prior week's report at the next visit without a scheduler.
+
+Activity history, status provenance, timezone settings, and weekly presentation state belong in backups, even when report aggregates are reproducible. Dictionary removal must not destroy lookup identity or context.
+
+## Future AnkiConnect integration
+
+Keep report queries and selection independent of an export adapter. Later, a user-confirmed export can prioritize frequently looked-up terms, map definitions/readings/context to a chosen deck and note type, and record stable exported-note identities to prevent duplicates. Export does not change term status.
+
+AnkiConnect runs on the device hosting Anki, potentially separate from the Go container. Do not assume container `localhost` reaches that device or require public exposure. Connectivity and origin/access policy are future deployment decisions. No Anki service or stub is needed for MVP.
 
 ## Security boundary
 
@@ -144,4 +159,5 @@ Do not create a dummy agent, empty provider implementation, service, or generic 
 
 - [Domain model](domain-model.md)
 - [Reader behavior](reader.md)
+- [Statistics](statistics.md)
 - [Technical decisions](technical-decisions.md)

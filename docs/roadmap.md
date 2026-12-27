@@ -7,7 +7,7 @@ This is an ordered delivery plan, not an estimate or a record of completed work.
 - Review requirements and resolve the blocking items in [open questions](open-questions.md).
 - Turn the agreed TXT/EPUB, TBRL, ambiguity, and bidirectional status rules into acceptance fixtures.
 - Resolve link-transition edge cases without reopening the agreed family-sync default.
-- Defer detailed statistics design until a separate user discussion.
+- Turn the agreed reading/lookup metrics and weekly report rules into acceptance fixtures; settle remaining counting and identity details.
 
 Exit: a coherent, reviewable MVP scope without contradictory learning-state rules.
 
@@ -41,6 +41,7 @@ Exit: one documented startup workflow loads the UI and reaches the backend and d
 - Open a text in horizontal or TBRL mode, click a token, and select arbitrary spans.
 - Add recommended dictionary links and installation of one or more Yomitan v3 ZIPs.
 - Display supported structured dictionary results and support manual term creation even with no dictionary match.
+- Capture qualified definition displays idempotently with lexical identity and source context; exclude renders, prefetches, failed lookups, and same-opening source changes.
 
 Exit: a user can import a Japanese passage and look up a fragment or whole multi-token expression.
 
@@ -52,6 +53,7 @@ Exit: a user can import a Japanese passage and look up a fragment or whole multi
 - Implement New/Learning/Known/Ignored and optional single-parent bidirectional synchronization as in Lute.
 - Verify linked sibling updates, multi-parent disabling, and independent unlinked forms.
 - Preserve manual choices and scoped suggestion dismissals during reanalysis.
+- Record explicit versus synchronized status changes for statistics without treating family propagation as independent learning actions.
 
 Exit: the core learning loop works end to end. This is the first useful personal release, not necessarily the complete MVP.
 
@@ -63,7 +65,9 @@ Exit: the core learning loop works end to end. This is the first useful personal
 - Implement overlap precedence without losing inner terms or notes.
 - Benchmark prepared sections and local lookup on a reference machine.
 - Test failures and Unicode edge cases in both writing modes; furigana display remains deferred.
-- Add progress summaries only after the separate statistics discussion establishes their scope and counting rules.
+- Add the per-language reading/vocabulary dashboard, confirmed volume/rereads, active time, and material completion using the agreed [statistics scope](statistics.md).
+- Add Most looked-up terms by display count, context access, Known inclusion, and default Ignored exclusion; preserve unresolved lookup activity separately.
+- Offer completed-week summaries at the next visit using the user timezone, without a scheduler; keep on-demand reports accessible.
 
 Exit: routine reading does not require database edits or developer intervention.
 
@@ -73,6 +77,7 @@ Exit: routine reading does not require database edits or developer intervention.
 - Configure private-network access, password/session security, and local hostname guidance for `yomi.home.arpa`.
 - Provide manual backup download to the user device and validated restoration; make reinstallable dictionaries optional in archives.
 - Test snapshot consistency, restoration, and container replacement.
+- Verify backup/restore of reading and lookup history, status provenance, timezone, and weekly-report presentation state, including removed dictionary sources.
 - Document setup, updates, dictionary attribution, and recovery procedures.
 - Review all MVP acceptance scenarios.
 
@@ -87,6 +92,7 @@ Exit: personal vocabulary is persistent, recoverable, and protected under the do
 - External dictionary URL configuration, API adapters, expanded Yomitan compatibility, other file formats, and updates.
 - Web-page/PDF/video imports where useful; manga CBZ/CBR/image-based EPUB requires an image/OCR workflow, not merely image removal.
 - Vocabulary export and optional spaced repetition.
+- AnkiConnect export from lookup rankings: user confirmation, configurable deck/note fields, context, duplicate prevention, and connectivity to the device running Anki rather than assuming container localhost.
 - Optional audio with eventual text/time synchronization.
 - An explicitly invoked AI grammar-explanation assistant using existing context, analysis, lookup, and note operations; no placeholder implementation in MVP.
 

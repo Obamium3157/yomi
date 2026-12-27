@@ -19,6 +19,7 @@ The main workflow is to import a text, read it with dictionary assistance, selec
 - Context-specific term disambiguation: an unresolved `かえる` must not become Known just because `変える` is Known.
 - User-installed Yomitan-format dictionaries, safe Markdown notes, and manual backup/restore.
 - Desktop-browser use on a private network, protected by a single-user login.
+- Per-language reading and vocabulary statistics, translation-view history, and a weekly Most looked-up terms report ranked by display count.
 
 These are planned features, not implemented functionality. See the documentation for scope, behavior, and remaining questions.
 
@@ -37,12 +38,15 @@ The Go module targets Go 1.27; Go 1.27.1 was verified in the development environ
 
 Audio and synchronization, displayed furigana, mobile layouts, RTL scripts, manga/OCR, user-created languages, and AI grammar explanations are deferred. TBRL is included in MVP and is distinct from RTL script support. Future audio and AI capabilities should fit existing module boundaries without placeholder implementations.
 
+AnkiConnect integration is also deferred. Frequently looked-up terms will be prioritized for user-confirmed export, with duplicate prevention rather than automatic card creation.
+
 ## Documentation
 
 - [Requirements and MVP scope](docs/requirements.md)
 - [Architecture](docs/architecture.md)
 - [Domain model](docs/domain-model.md)
 - [Reader behavior](docs/reader.md)
+- [Statistics and weekly lookup reports](docs/statistics.md)
 - [Technical decisions](docs/technical-decisions.md)
 - [Development roadmap](docs/roadmap.md)
 - [Open questions](docs/open-questions.md)

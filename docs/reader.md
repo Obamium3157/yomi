@@ -114,6 +114,18 @@ Later furigana display must allow any combination of New, Learning, Known, and I
 - Convert persisted code-point ranges to browser UTF-16 DOM positions explicitly; keep grapheme-safe selection boundaries.
 - Support mixed scripts without assuming one character equals one code point or visual position. RTL-script-specific behavior is deferred.
 
+## Translation-view tracking
+
+When a user actually sees a selected term's definition, record one qualified view for that logical panel opening and lexical identity. Do not count clicks that fail to display a definition, prefetching, loading/error states, React rerenders, or duplicate event delivery. Changing dictionary sources for the same term in the same opening does not add another view; closing and deliberately reopening does.
+
+If the user selects a different lexical candidate and its definition is displayed, record that candidate's view separately. Candidate-list display alone is not a view for every candidate. Unresolved activity must not be assigned to all meanings of `かえる`. External-site navigation is a separate event because the reader cannot verify that a translation was seen there.
+
+Opening a definition does not require saving a term, marking it Learning, or lowering a Known status. Capture context for later review and count concrete identities rather than status-linked families. See [statistics](statistics.md) for the full policy.
+
+The statistics screen provides on-demand reports. At the first visit after a calendar week ends, offer the prior week's Most looked-up terms report, using the user timezone and a persistent presentation marker. It ranks by count, includes Known terms, hides Ignored by default, and opens source contexts. This is a consultation-frequency report, not a memory assessment.
+
+Track active reading time separately from panel-open events; exclude background and idle periods. Scrolling or rendering a passage must not automatically count it as read. Precise confirmation and idle rules remain to be specified.
+
 ## Keyboard, accessibility, and performance
 
 Provide keyboard access to lookup, panels, and status changes; retain visible focus and avoid intercepting shortcuts while typing notes. Do not communicate status through color alone. Exact bindings and the desktop browser test matrix remain implementation details.
@@ -135,3 +147,6 @@ Prototype targets: open a prepared section of 50,000 code points in approximatel
 11. Import ruby-bearing EPUB and explicitly annotated TXT without reading text entering canonical content; preview ambiguous cleanup.
 12. Display overlapping term and note ranges without losing access to inner terms.
 13. Render Markdown safely and preserve multilingual note content after reopening.
+14. Count one qualified view across source-tab changes, rerenders, and delivery retries; count a deliberate reopening again.
+15. View two homograph definitions and verify separate identities and contexts in reports, without forced vocabulary/status changes.
+16. Offer the completed-week report once without a scheduler and retain access after dismissal. Additional statistics scenarios are listed in [statistics](statistics.md).

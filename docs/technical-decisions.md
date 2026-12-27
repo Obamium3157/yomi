@@ -17,15 +17,18 @@ This document records accepted planning decisions. It does not claim that they h
 | Automatic parent detection is desired           | Manual corrections must remain authoritative                             |
 | Related forms connect through a dictionary form | Learning should support word families, not only isolated surface strings |
 | Audio is deferred                               | Text workflows must remain independent of media                          |
-| Desktop browsers for MVP                        | Mobile adaptation is deferred |
+| Desktop browsers for MVP                        | Mobile adaptation is deferred                                            |
 | TXT and text-based EPUB                         | Import text and structure, not full publisher layout or image-only books |
-| TBRL in MVP                                     | `vertical-rl` is required; RTL-script support remains deferred |
-| No displayed furigana in MVP                    | Remove import annotations; add selective display later |
-| Immutable imported section text                 | Editing and annotation relocation are future work |
-| Unicode Markdown notes                          | Safe rendering, no arbitrary HTML, arbitrary ranges within one section |
-| Private network and password login              | One account with server-side sessions; no registration |
-| Linux deployment and manual backups             | Download backups to the user device and support restore |
-| Future grammar-explanation assistant            | Preserve context/analysis boundaries; no dummy AI implementation |
+| TBRL in MVP                                     | `vertical-rl` is required; RTL-script support remains deferred           |
+| No displayed furigana in MVP                    | Remove import annotations; add selective display later                   |
+| Immutable imported section text                 | Editing and annotation relocation are future work                        |
+| Unicode Markdown notes                          | Safe rendering, no arbitrary HTML, arbitrary ranges within one section   |
+| Private network and password login              | One account with server-side sessions; no registration                   |
+| Linux deployment and manual backups             | Download backups to the user device and support restore                  |
+| Future grammar-explanation assistant            | Preserve context/analysis boundaries; no dummy AI implementation         |
+| Reading and vocabulary statistics in MVP        | Per-language activity, status counts/changes, and material progress      |
+| Translation-display history and weekly ranking  | Count actual displays; rank by count, not inferred memory difficulty     |
+| Future AnkiConnect integration                  | Prioritize frequent lookups for confirmed export; prevent duplicates     |
 
 ## Selected implementation choices
 
@@ -79,6 +82,18 @@ Yomitan v3 is the first dictionary-file format, not a promise of full Yomitan fe
 
 All three dictionary source categories are architectural requirements: local datasets, URL templates, and APIs. URL/API integrations can follow the initial local lookup and installer. User-created language profiles remain low priority and outside MVP.
 
+## Statistics and lookup prioritization
+
+The separate statistics discussion has established the MVP scope: reading volume/time, personal vocabulary state and changes, material progress, and qualified translation displays. Provide Today, Last 7 days, Last 30 days, and All time per language. Japanese volume uses non-whitespace code points as the primary metric; token-based word counts are estimates. Rereading activity and unique coverage remain distinct.
+
+Use the **Most looked-up terms** label. Ranking is by actual definition-display count per concrete term, with distinct lookup days, last lookup, current status, and contexts shown as additional information. Do not infer forgetting, weight the ranking by a hidden score, or change statuses automatically. Known terms remain eligible; Ignored terms are hidden by default. Homographs and unresolved activity remain separate; arbitrary parent links do not merge counts.
+
+Count a successful user-requested definition display once per logical opening and selected term. Renders, refetches, source-tab changes, preloads, and retries do not inflate it. Separate external-site navigation from qualified displays. Stable lookup identities must work even before a term is saved in vocabulary and after a dictionary is replaced.
+
+Offer the last completed calendar week's report at the next visit, with user-timezone boundaries and persistent presentation state; also allow on-demand access. A rolling Last 7 days dashboard filter is not the same interval. No notification service or scheduler is required.
+
+AnkiConnect is later work: user selection/confirmation, descending lookup-count priority, configurable deck/note fields, context, and duplicate prevention. The Anki device may differ from the Docker host. No public exposure or placeholder adapter is required. Full counting rules and remaining details are in [statistics](statistics.md).
+
 ## Reference products
 
 These are behavior references, not claims about their internal implementation:
@@ -91,6 +106,9 @@ These are behavior references, not claims about their internal implementation:
 - [Lute dictionaries](https://luteorg.github.io/lute-manual/usage/languages/dictionaries.html): URL templates for word/sentence lookup, embedded or separate-window display. This is not equivalent to importing structured dictionary datasets.
 - [LingQ languages](https://www.lingq.com/en/languages/): a shared reading workflow across a service-managed language catalog.
 - [LingQ dictionary support discussion](https://forum.lingq.com/t/can-i-add-a-dictionary/75127): support replies describe administrator-managed additions to the dictionary catalog. This may not represent the latest product behavior; unrestricted user dataset upload was not verified.
+- [LingQ statistics guide](https://forum.lingq.com/t/understanding-your-statistics/2622124): reading/study activity, vocabulary, translations, lesson progress, and gamification. Yomi deliberately selects a smaller scope.
+- [Lute statistics implementation](https://github.com/LuteOrg/lute-v3/blob/master/lute/stats/service.py): language-scoped reading volume, time-period summaries, accumulated totals, and streaks.
+- [Lute book statistics](https://luteorg.github.io/lute-manual/usage/books/stats.html): sampled vocabulary-status distribution and book difficulty, not necessarily full-book coverage.
 - [Yomitan dictionary format](https://github.com/yomidevs/yomitan/blob/master/docs/making-yomitan-dictionaries.md): ZIP packaging, term banks, tags, and supported schema definitions.
 - [Yomitan index schema](https://github.com/yomidevs/yomitan/blob/master/ext/data/schemas/dictionary-index-schema.json): source/target language metadata, attribution, and revision fields.
 

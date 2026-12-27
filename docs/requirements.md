@@ -15,7 +15,7 @@ Provide a personal reading workspace for learning languages through imported tex
 - Desktop-browser use; responsive mobile layouts are deferred.
 - Go modular monolith, React frontend, PostgreSQL, and Docker Compose on Linux.
 - Private-network deployment with a configurable local hostname; `yomi.home.arpa` is the recommended alias.
-- A persistent user identity for vocabulary, settings, and future statistics. Detailed statistics requirements will be discussed separately with the user later.
+- A persistent user identity for vocabulary, settings, reading activity, and lookup statistics.
 
 ### Library and imports
 
@@ -69,10 +69,25 @@ Provide a personal reading workspace for learning languages through imported tex
 - Keep dictionary data separate from personal terms and learning progress.
 - Support Markdown notes in any language on terms and arbitrary contextual ranges; sanitize rendering and do not allow arbitrary HTML.
 
+### Statistics and weekly lookup reports
+
+- Provide per-language statistics for Today, Last 7 days, Last 30 days, and All time.
+- Track reading volume by day and cumulatively, active reading time excluding idle periods, current Learning/Known/Ignored term counts, added terms, transitions into Known, and document/section completion.
+- For Japanese, use non-whitespace character count as the primary reading-volume metric; show word counts only as analyzer-dependent estimates. Distinguish rereading activity from unique text coverage.
+- Distinguish explicitly requested status changes from family-synchronized changes; avoid presenting synchronized forms as independent learning achievements.
+- Record actual user-requested translation displays in MVP, not just clicks, fetches, or dictionary preloads.
+- Show a weekly **Most looked-up terms** ranking sorted by translation-display count, not an inferred memory-difficulty score.
+- Show count, distinct lookup days, last lookup, current status, and accessible contexts. Include Known terms; hide Ignored terms by default. Do not automatically lower statuses.
+- Count concrete lexical terms separately; do not merge homographs, arbitrary parent links, or unresolved lookups. Initial ranking is per term, not per family.
+- Offer the previous calendar week's report on the first application visit after that week ends, using the user's timezone. Reports are also available on demand; no email or scheduler is required.
+- Separate external dictionary navigation from verified in-app translation displays.
+- Persist events idempotently and include activity history and report state in backups.
+- See [statistics](statistics.md) for counting rules, examples, and acceptance scenarios.
+
 ### Backup and restore
 
 - Provide manual backup creation and download to the user's device, plus restoration from a backup.
-- Include personal data, documents, settings, and required non-reproducible files.
+- Include personal data, documents, settings, reading/lookup history, weekly-report state, and required non-reproducible files.
 - Make inclusion of large reinstallable dictionary resources optional and record enough metadata to reinstall excluded resources.
 - Preserve personal terms and notes when dictionaries are removed or reinstalled.
 
@@ -82,6 +97,8 @@ Provide a personal reading workspace for learning languages through imported tex
 - Mobile layouts and RTL-script-specific support. TBRL is not deferred.
 - User-created language profiles; this is a low-priority extension.
 - Audio, text/audio synchronization, spaced repetition, and AI explanations.
+- AnkiConnect integration: later allow user-selected export in lookup-count priority order with context, configurable deck/template, and duplicate prevention.
+- Gamification, competitive rankings, proficiency levels, and reading-speed metrics.
 - Web-page, PDF, video, manga archive, and OCR imports.
 - Full EPUB layout fidelity and image-based reading.
 - Full Yomitan compatibility, arbitrary dictionary formats, and automatic dictionary updates.

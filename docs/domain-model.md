@@ -4,26 +4,32 @@ This is a conceptual model, not a finalized SQL schema. Names and storage detail
 
 ## Entities
 
-| Entity                | Responsibility                                                                                                   |
-|-----------------------|------------------------------------------------------------------------------------------------------------------|
-| `User`                | Single persistent account identity, password hash, and ownership of personal state                               |
-| `Session`             | Revocable authenticated session for the single user                                                              |
-| `Language`            | Internal identity, display name, optional BCP 47 tag, direction, analyzer configuration, and display preferences |
-| `Document`            | Title, language, source metadata, and reading state                                                              |
-| `DocumentSection`     | Ordered immutable canonical text produced by import; source file retained separately                             |
-| `Analysis`            | Analyzer identity/version, configuration, relevant resource versions, and processing state for a section         |
-| `Token`               | Analysis-specific source range and optional reading, dictionary-form candidates, and grammatical metadata        |
-| `Term`                | Personal word, fragment, or expression in one language, with learning state and user-owned information           |
-| `TermParent`          | Directed relationship from a child term to a parent term; linking eligibility depends on parent count            |
-| `Occurrence`          | Source range with resolution state, candidate terms, and an optional chosen term; automatic/manual provenance    |
-| `ParentSuggestion`    | Derived candidate parent information; persistence is optional                                                    |
-| `SuggestionDismissal` | User rejection of a suggestion with explicit occurrence or term-level scope                                      |
-| `Note`                | Unicode Markdown attached to a term or any contextual source range                                               |
-| `DictionarySource`    | Local dataset, URL template, or API adapter configuration and provenance                                         |
-| `DictionaryEntry`     | Source-owned structured lexical data, where available                                                            |
-| `TermDictionaryEntry` | Optional association between a personal term and dictionary entries                                              |
-| `ReadingProgress`     | Position within a document and section                                                                           |
-| `ReaderPreferences`   | Font size and horizontal/TBRL layout; future furigana preferences remain optional                                |
+| Entity                     | Responsibility                                                                                                   |
+|----------------------------|------------------------------------------------------------------------------------------------------------------|
+| `User`                     | Single persistent account identity, password hash, and ownership of personal state                               |
+| `Session`                  | Revocable authenticated session for the single user                                                              |
+| `Language`                 | Internal identity, display name, optional BCP 47 tag, direction, analyzer configuration, and display preferences |
+| `Document`                 | Title, language, source metadata, and reading state                                                              |
+| `DocumentSection`          | Ordered immutable canonical text produced by import; source file retained separately                             |
+| `Analysis`                 | Analyzer identity/version, configuration, relevant resource versions, and processing state for a section         |
+| `Token`                    | Analysis-specific source range and optional reading, dictionary-form candidates, and grammatical metadata        |
+| `Term`                     | Personal word, fragment, or expression in one language, with learning state and user-owned information           |
+| `TermParent`               | Directed relationship from a child term to a parent term; linking eligibility depends on parent count            |
+| `Occurrence`               | Source range with resolution state, candidate terms, and an optional chosen term; automatic/manual provenance    |
+| `ParentSuggestion`         | Derived candidate parent information; persistence is optional                                                    |
+| `SuggestionDismissal`      | User rejection of a suggestion with explicit occurrence or term-level scope                                      |
+| `Note`                     | Unicode Markdown attached to a term or any contextual source range                                               |
+| `DictionarySource`         | Local dataset, URL template, or API adapter configuration and provenance                                         |
+| `DictionaryEntry`          | Source-owned structured lexical data, where available                                                            |
+| `TermDictionaryEntry`      | Optional association between a personal term and dictionary entries                                              |
+| `ReadingProgress`          | Position within a document and section                                                                           |
+| `ReaderPreferences`        | Font size and horizontal/TBRL layout; future furigana preferences remain optional                                |
+| `ReadingActivity`          | Confirmed reading ranges/volume, reread activity, and active intervals, distinct from current position           |
+| `TranslationView`          | Idempotent qualified definition display with captured lexical identity, UTC time, and source context             |
+| `DictionaryNavigation`     | Separate external-lookup action, not proof of a translation display; collected only when supported               |
+| `TermStatusChange`         | Previous/new status, operation identity, and explicit versus family-synchronized provenance                      |
+| `StatisticsPreferences`    | User timezone and reporting settings                                                                             |
+| `WeeklyReportPresentation` | Which completed week's summary has been offered or dismissed                                                     |
 
 ## Key relationships
 
@@ -38,7 +44,7 @@ Language --< Document --< DocumentSection --< Analysis --< Token
 
 Sources may support multiple language pairs. The diagram does not require each dictionary to belong to exactly one language.
 
-The diagram omits account ownership and candidate associations for readability. Vocabulary, notes, settings, reading progress, and future statistics belong to the single account. An unresolved occurrence has no chosen term; the occurrence-to-term edge is optional until resolution.
+The diagram omits account ownership, activity records, and candidate associations for readability. Vocabulary, notes, settings, reading activity, and statistics belong to the single account. An unresolved occurrence has no chosen term; the occurrence-to-term edge is optional until resolution.
 
 ## Terms are not tokens or dictionary entries
 
@@ -87,7 +93,19 @@ The initial policy copies Lute's linked-family behavior:
 
 Treat active status links as synchronization edges over the acyclic parent graph. Apply an explicit status change transactionally to the connected linked family, not through recursive frontend updates. Keep the policy isolated so future changes are local. Exact conflict handling when creating, replacing, or removing links requires fixtures before implementation; see [technical decisions](technical-decisions.md).
 
-Vocabulary counting and broader statistics are a separate pending product discussion, not implied by the family graph.
+Vocabulary totals count personal term identities, not occurrences or arbitrary parent families. Record explicit changes separately from synchronized effects and distinguish repeated transition events from distinct terms entering Known. See [statistics](statistics.md); lookup ranking never changes status.
+
+## Activity and lookup history
+
+Reading position does not prove a range was read. Keep confirmed reading activity, unique coverage, rereads, and active intervals distinct. For Japanese, preserve non-whitespace code-point counts as the primary volume metric; token-derived word counts are estimates and must not silently rewrite history after reanalysis.
+
+A `TranslationView` represents one successful user-requested display, not a click or a dictionary fetch. Use a logical display/event identifier to deduplicate delivery. Record the captured lexical identity when resolved, surface text, language, UTC time, and section/range context. A saved `Term` reference may be absent when the user has not added the entry to personal vocabulary; a durable dictionary-backed identity and history representation must still support ranking without forcing a Learning status.
+
+Keep unresolved displays separate. A later parent edit, reanalysis, or different interpretation of another occurrence must not silently reattribute an earlier event. Dictionary replacement/removal must leave history interpretable. The exact stable lookup identity and merge policy remains an implementation detail.
+
+Weekly reports are derived from events by concrete lexical identity, not parent family. Their presentation state is persistent user data, while aggregates may be rebuilt. Store the user timezone separately from UTC timestamps. History and presentation state must survive backup/restore.
+
+Future Anki export records will map stable lexical/export identities to Anki note IDs for duplicate prevention. They are outside the MVP schema; do not add an empty integration model now.
 
 ## Source ranges
 

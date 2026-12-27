@@ -11,11 +11,18 @@ Only unresolved details belong here. Agreed defaults are recorded below to avoid
 - What confidence rules justify an unambiguous automatic occurrence binding? Unknown/ambiguous cases must not become Known from candidates alone.
 - Define the exact storage representation of surface aliases, candidate lists, and scoped suggestion dismissals. Their required behavior is already agreed.
 
-## Separate statistics discussion
+## Statistics implementation details
 
-**Ask the user separately later, before designing detailed statistics.** A persistent single-user account is required, but this does not specify the analytics product.
+The product discussion has happened; MVP metrics and lookup ranking are specified in [statistics](statistics.md). Do not defer the agreed statistics scope pending another general discussion.
 
-Topics to discuss include known-term versus family counts, Ignored handling, reading activity, historical status changes, and whether progress summaries belong in the first release. Do not infer metrics, retention policies, or event schemas from the term graph.
+- Define confirmed-read actions/ranges and reread session boundaries without equating scrolling, position, or rendering with reading.
+- Choose idle/background thresholds and a multi-tab policy so active reading time is not double-counted.
+- Specify stable lexical lookup identity and reconciliation before a term is saved, across duplicate dictionaries, and after resource removal. Do not force vocabulary creation or merge homographs to simplify events.
+- Define the event/display identifier lifecycle and delivery deduplication window. A deliberate reopening is a new view; a transport retry is not.
+- Choose the week-start convention, timezone defaults, and behavior after a timezone change. Completed calendar weeks and rolling Last 7 days are distinct.
+- Decide deterministic tie ordering, report page size, and presentation behavior when several weeks were missed. Primary ranking remains display count, not a weighted score.
+- Specify retention and any cleanup controls without silently losing history needed for reports or backups.
+- Finalize labels for distinct terms entering Known versus transition events, and direct versus synchronized changes. Current counts are personal terms, not automatic family/proficiency estimates.
 
 ## Before import and reader completion
 
@@ -45,6 +52,7 @@ Topics to discuss include known-term versus family counts, Ignored handling, rea
 - Which manga/image/OCR workflows justify implementation?
 - Which AI provider and explanation persistence model should be used? The intended grammar-explanation workflow is agreed; no agent stub is needed now.
 - Which audio synchronization workflow should be implemented when audio becomes a priority?
+- How should the later AnkiConnect adapter reach the desktop Anki instance, and which decks/note types/field mappings and duplicate-update behavior should it support? Export priority and user confirmation are already agreed.
 
 ## Settled decisions
 
@@ -63,4 +71,8 @@ Topics to discuss include known-term versus family counts, Ignored handling, rea
 - Local English JMdict-derived resource and user-installed Yomitan v3 term dictionaries; no separate JMdict license audit milestone.
 - Local datasets, external URL templates, and API sources belong in the architecture; local installation/lookup ships first.
 - Manual user-device backups and restore; reinstallable dictionary data can be optional in archives.
+- MVP statistics include reading volume/time, vocabulary state/changes, material progress, qualified translation-display history, and a count-ranked weekly report; Japanese volume primarily counts non-whitespace code points.
+- Known terms remain in lookup rankings, Ignored terms are hidden by default, and neither parent links nor homographs merge lookup counts. Reports never change learning statuses.
+- Backups include activity history and weekly-report state; completed-week reports use the user timezone and require no scheduler.
+- AnkiConnect is deferred; frequent lookups receive export priority, with user confirmation and duplicate prevention.
 - Audio with eventual synchronization and an AI grammar assistant are deferred; prepare module boundaries without placeholder implementations.
