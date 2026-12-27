@@ -25,6 +25,8 @@ The product discussion has happened; MVP metrics and lookup ranking are specifie
 
 ## Before import and reader completion
 
+- Finalize theme tokens, CJK/UI fonts, status colors, and right-panel sizing against the supplied screenshot. It is the agreed visual reference, not an open choice of design direction; request the same image as a repository asset if needed.
+- Specify the quick-preview activation/expansion gesture and dirty-edit save/discard/cancel interaction, including parent-navigation return behavior. Preserve one lookup identity across preview/editor surfaces.
 - Select supported desktop Chrome and Firefox versions for the acceptance matrix. Browser families are settled; mobile Safari is deferred.
 - Specify keyboard bindings and interaction details in horizontal and TBRL modes, including auto-scroll during selection.
 - Choose precise TXT annotation syntaxes for furigana removal; define preview and malformed-input behavior.
@@ -57,6 +59,10 @@ The product discussion has happened; MVP metrics and lookup ranking are specifie
 
 - One user, English UI/definitions, Unicode Markdown notes without arbitrary HTML.
 - Go 1.27 (`1.27.1` verified), `net/http`, REST/OpenAPI, React/TypeScript/Vite, PostgreSQL, `pgx`, `sqlc`, SQL migrations, Docker Compose.
+- Mantine with shared custom theming and reusable controls; custom range-aware/TBRL reader, no second competing UI kit.
+- Visual direction follows the user's supplied LingQ screenshot, while right-hand term editing follows Lute v3 functionality with explicit Save/Cancel and dirty-edit protection.
+- Quick-preview expansion does not duplicate translation views; lookup does not force vocabulary saving. Functional parent tags and real statuses are not prohibited by anti-template guidance.
+- Frontend Slop Guard is the recommended review skill, not an installed tool; optional Impeccable does not mandate adding a second instruction/tool stack.
 - Linux with a small Debian-based runtime; private-network access, local alias, and password/session authentication.
 - Kagome for Japanese; language-aware core without a custom-language creation UI in MVP.
 - Arbitrary sub-token/multi-token selection and notes across paragraphs within one section; no cross-section selection.

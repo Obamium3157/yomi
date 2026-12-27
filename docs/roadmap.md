@@ -8,6 +8,7 @@ This is an ordered delivery plan, not an estimate or a record of completed work.
 - Turn the agreed TXT/EPUB, TBRL, ambiguity, and bidirectional status rules into acceptance fixtures.
 - Add fixtures for accepted parent-wins-on-link and preserve-on-unlink rules, second-parent disabling, replacement, and deeper-chain effects.
 - Turn the agreed reading/lookup metrics and weekly report rules into acceptance fixtures; settle remaining counting and identity details.
+- Use the user's supplied LingQ screenshot for visual acceptance and Lute v3 for full-editor functionality; follow [frontend design](frontend-design.md), not a generic dashboard template.
 
 Exit: a coherent, reviewable MVP scope without contradictory learning-state rules.
 
@@ -17,6 +18,7 @@ Exit: a coherent, reviewable MVP scope without contradictory learning-state rule
 - Test dictionary forms and multi-token parent suggestions on representative Japanese passages.
 - Validate code-point source coordinates and UTF-8/UTF-16 conversion.
 - Prototype sub-token and multi-token selection, including scrolling in horizontal and TBRL modes.
+- Check that quick lookup and a right-hand editor preserve text selection and shared lookup identity; validate dirty-edit protection before building the full form.
 - Prototype configurable visibility/progression tracking in desktop Chrome and Firefox, including presets, indicators, jumps, dictionary consultation, and manual confirmation. Tune fragment size and numeric defaults using real reading rather than claiming precise detection.
 - Test ambiguous forms such as `かえる` without inheriting Known from a candidate.
 - Validate the JMdict-derived Yomitan dictionary import path and supported schema subset; record source metadata without a separate license-audit milestone.
@@ -26,7 +28,8 @@ Exit: representative forms connect to `食べる`, uncertain cases permit manual
 
 ## 2. Establish the application skeleton
 
-- Set up the Go HTTP application and React frontend.
+- Set up the Go HTTP application and React/TypeScript/Vite frontend with Mantine and a shared reference-aligned theme.
+- Build the compact shell and right-hand panel from reusable controls; keep custom text rendering independent of the UI kit.
 - Add PostgreSQL, `pgx`, `sqlc`, SQL migrations, and the REST/OpenAPI boundary.
 - Add Linux Docker Compose configuration, a small Debian-based application runtime, and CI checks.
 - Define initial API contracts and persistent storage locations.
@@ -43,6 +46,7 @@ Exit: one documented startup workflow loads the UI and reaches the backend and d
 - Open a text in horizontal or TBRL mode, click a token, and select arbitrary spans.
 - Add recommended dictionary links and installation of one or more Yomitan v3 ZIPs.
 - Display supported structured dictionary results and support manual term creation even with no dictionary match.
+- Support lookup without saving a personal term; keep preview expansion into the full panel within one logical definition view.
 - Capture qualified definition displays idempotently with lexical identity and source context; exclude renders, prefetches, failed lookups, and same-opening source changes.
 
 Exit: a user can import a Japanese passage and look up a fragment or whole multi-token expression.
@@ -52,6 +56,7 @@ Exit: a user can import a Japanese passage and look up a fragment or whole multi
 - Save terms, occurrence-specific lexical choices, and safe multilingual Markdown notes on terms or arbitrary within-section ranges.
 - Suggest parents and allow manual addition of one or more parents.
 - Create parents inline and navigate between related term cards.
+- Complete the Lute-inspired editor sections: selected text/interpretation, reading, parents/linking, status, definitions, term note, context/context note, and explicit Save/Cancel. Guard dirty changes during navigation and closure.
 - Implement New/Learning/Known/Ignored and optional single-parent bidirectional synchronization as in Lute.
 - Verify linked sibling updates, multi-parent disabling, and independent unlinked forms.
 - Preview relationship-change consequences and test parent adoption, retained unlink status, and parent replacement.
@@ -64,6 +69,7 @@ Exit: the core learning loop works end to end. This is the first useful personal
 
 - Add saved reading position and section navigation.
 - Add the approved display settings and vocabulary filters.
+- Compare the reader to the supplied screenshot, review restrained styling and meaningful controls, and remove unnecessary badges/cards/decorative UI. Do not reproduce deferred features from the reference.
 - Verify Chrome/Firefox desktop and keyboard workflows, accessible status indicators, and edge auto-scroll for selections in both writing modes. Mobile Safari remains deferred.
 - Implement overlap precedence without losing inner terms or notes.
 - Benchmark prepared sections and local lookup on a reference machine.

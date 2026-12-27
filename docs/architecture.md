@@ -27,7 +27,15 @@ Go application
           +-- Persistent file storage, when needed
 ```
 
-Go serves the compiled React/TypeScript frontend and a same-origin REST API documented with OpenAPI. Vite serves the frontend during development. Docker Compose runs Go and PostgreSQL on Linux; prefer a small Debian-based application runtime image. None of these application components exist yet.
+Go serves the compiled React/TypeScript frontend and a same-origin REST API documented with OpenAPI. Vite serves the frontend during development; Mantine supplies themed application controls and layout. Docker Compose runs Go and PostgreSQL on Linux; prefer a small Debian-based application runtime image. None of these application components exist yet.
+
+## Frontend composition
+
+Follow the user's supplied LingQ screenshot for visual structure and Lute v3 for term-editor functionality. Build a shared Mantine theme for typography, surfaces, spacing, and controls; reuse AppShell, Combobox, tables, dialogs, and inputs without introducing a second competing UI kit. The custom reader owns native source text, selection, annotation layers, and TBRL; do not make every token a heavy Mantine component.
+
+Separate the reader surface, quick definition preview, full right-hand editor, and editor draft state. Exact names are implementation details, not a requirement for generic frameworks. A preview-to-panel expansion keeps its logical lookup identity. Form drafts are distinct from persisted vocabulary, lookup events, and source-range selection, so fetching or displaying a definition cannot silently save terms or parent relationships.
+
+Support explicit Save/Cancel and dirty-edit protection for word changes, parent navigation, and closure. Term editing can modify global vocabulary while occurrence binding/notes target a source range; make that scope explicit in application operations and confirmations. Do not copy LingQ's promotional/audio/gamification/page controls into the agreed MVP. See [frontend design](frontend-design.md) for visual rules, selected library links, and recommended agent review guidance.
 
 ## Module boundaries
 
@@ -163,5 +171,6 @@ Do not create a dummy agent, empty provider implementation, service, or generic 
 
 - [Domain model](domain-model.md)
 - [Reader behavior](reader.md)
+- [Frontend design](frontend-design.md)
 - [Statistics](statistics.md)
 - [Technical decisions](technical-decisions.md)

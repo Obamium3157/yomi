@@ -30,6 +30,8 @@ This document records accepted planning decisions. It does not claim that they h
 | Translation-display history and weekly ranking  | Count actual displays; rank by count, not inferred memory difficulty     |
 | Future AnkiConnect integration                  | Prioritize frequent lookups for confirmed export; prevent duplicates     |
 | Configurable estimated reading tracking         | Visibility time plus sequential progress, manual confirmation, no status changes |
+| Supplied LingQ screenshot as visual reference   | Quiet reader composition; do not substitute a generic dashboard |
+| Lute v3-inspired full term editor               | Multiple parents, status linking, notes, context, explicit save/cancel |
 
 ## Selected implementation choices
 
@@ -40,6 +42,7 @@ This document records accepted planning decisions. It does not claim that they h
 | Go 1.27, standard `net/http`         | Match `go.mod`; Go 1.27.1 verified in the development environment                           |
 | REST with an OpenAPI contract        | Explicit frontend/backend boundary                                                          |
 | React + TypeScript + Vite            | Typed frontend and straightforward development setup                                        |
+| Mantine with a custom theme          | Reuse application components while matching the supplied visual reference |
 | Go serves built frontend             | Same-origin production deployment                                                           |
 | Docker Compose                       | Application and database orchestration                                                      |
 | Local English JMdict-derived data    | Initial Japanese lookup resource, installed separately; no separate license-audit milestone |
@@ -51,6 +54,16 @@ This document records accepted planning decisions. It does not claim that they h
 | Code-point source offsets            | Half-open intervals with explicit UTF-8/UTF-16 conversion                                   |
 | Continuous section scrolling         | Support selections beyond a viewport without discrete page boundaries                       |
 | Local alias `yomi.home.arpa`         | Router DNS preferred; client hosts entries are a fallback                                   |
+
+## Frontend design direction
+
+The user's Image 1 in the conversation is the canonical visual reference: a white LingQ reader with compact header, constrained reading column, inline highlights, small definition preview, and a right-hand dictionary panel. The screenshot is not yet a repository asset. Preserve this composition, not Premium/coins/streak/audio/AI controls, numbered stages, or Page Mode.
+
+Use Mantine for the shell, inputs, tables, overlays, and parent search, with a centralized theme rather than default styling. Implement the range-aware text renderer and TBRL separately; do not use heavy interactive components for every token or mix in Radix Themes as a second selected kit.
+
+The right editor follows Lute v3 functionally, with Yomi-specific lexical resolution and arbitrary ranges. Use explicit Save/Cancel, protect dirty edits on navigation, and allow dictionary lookup without vocabulary creation. Preview-to-editor expansion remains one logical lookup for translation statistics.
+
+Frontend Slop Guard is recommended agent review guidance, not an installed dependency. Its anti-template rules are subordinate to the screenshot, functional parent tags/statuses, and accessibility. Impeccable is an optional broader alternative, not a required concurrent installation. Full links and behavior are in [frontend design](frontend-design.md).
 
 ## Initial parent-status semantics: Lute compatibility
 
@@ -122,6 +135,9 @@ AnkiConnect is later work: user selection/confirmation, descending lookup-count 
 These are behavior references, not claims about their internal implementation:
 
 - [Lute parent terms](https://luteorg.github.io/lute-manual/usage/terms/parent-terms.html): multiple parents, existing-term suggestions, inline creation, and clickable parent tags.
+- [Mantine](https://mantine.dev/) and [Mantine UI](https://ui.mantine.dev/): selected component foundation and reusable compositions, not a replacement visual reference.
+- [Frontend Slop Guard skill](https://github.com/airtaxi/frontend-slop-guard/blob/main/SKILL.md): recommended checklist against generic AI UI patterns; not installed by documentation edits.
+- [Impeccable](https://github.com/pbakaus/impeccable): optional broader design review toolkit.
 - [Lute linked statuses](https://luteorg.github.io/lute-manual/usage/terms/link-parent-child-statuses.html): optional status linking for single-parent terms, disabled for multi-parent terms.
 - [Lute term model and repository](https://github.com/LuteOrg/lute-v3/blob/master/lute/term/model.py): lookup uses language and normalized written text. Multiple parents are not evidence of per-occurrence lexical disambiguation; Yomi models that explicitly.
 - [Lute language profiles](https://luteorg.github.io/lute-manual/usage/languages/defining-languages.html): predefined and user-defined languages.

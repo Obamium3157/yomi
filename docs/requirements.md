@@ -17,6 +17,16 @@ Provide a personal reading workspace for learning languages through imported tex
 - Private-network deployment with a configurable local hostname; `yomi.home.arpa` is the recommended alias.
 - A persistent user identity for vocabulary, settings, reading activity, and lookup statistics.
 
+### Frontend direction
+
+- Follow the user's supplied LingQ reader screenshot: white workspace, compact header, prominent reading text, inline highlights, restrained decoration, and a right-hand dictionary/editor panel.
+- Use Mantine with a shared customized theme and reusable application components, not its default appearance or a generic dashboard template.
+- Make the term editor functionally close to Lute v3: lexical interpretation, reading, multiple parents with inline creation/navigation, status linking, four statuses, definitions, term/context notes, and explicit Save/Cancel.
+- Protect unsaved edits on word changes, parent navigation, and panel closure. Lookup must remain available without saving a personal term.
+- A quick definition preview may expand into the full panel without counting a second translation view for the same lookup.
+- Do not carry over Premium, coins, streaks, audio controls, AI mascots, numbered learning stages, or Page Mode from the screenshot. Existing MVP scope takes precedence.
+- Use anti-template guidance as a review checklist without suppressing functional parent tags, real statuses, or accessible controls. See [frontend design](frontend-design.md) for references and details.
+
 ### Library and imports
 
 - Import pasted text, UTF-8 `.txt`, and text-based EPUB without DRM.

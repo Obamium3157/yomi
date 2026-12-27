@@ -86,11 +86,12 @@ A view is one user-requested display of a concrete term's translation/definition
 | Close the panel and deliberately reopen the definition later                     | One additional view                                        |
 | Rerender, retry event delivery, refetch, or restore the same open panel          | No additional view                                         |
 | Switch dictionary sources for the same term during the same panel opening        | No additional view                                         |
+| Expand the same quick definition preview into the full right-hand editor | No additional view |
 | Prefetch data or display a loading/error state                                   | None                                                       |
 | Open a panel that shows only readings, notes, or candidates without a definition | None                                                       |
 | Open an external dictionary website                                              | Separate navigation event, not a verified translation view |
 
-Use a logical display identifier so technical retries are idempotent. One opening may produce multiple network responses but only one view for the same selected lexical term. Selecting a different lexical candidate and actually displaying its definition is a separate view for that candidate.
+Use a logical display identifier so technical retries are idempotent. Preserve it when a near-word preview expands into the full editor; moving the same lookup between surfaces is not reopening it. One opening may produce multiple network responses but only one view for the same selected lexical term. Selecting a different lexical candidate and actually displaying its definition is a separate view for that candidate. Viewing a definition counts independently of saving or cancelling editor changes; merely mounting a preview does not qualify unless the definition was actually shown at the user's request.
 
 Record user, language, event/display identity, timestamp, selected lexical identity when available, surface text, and document/section/range context. Include source provenance where available. UTC timestamps and a user timezone preference support consistent local reporting.
 
@@ -165,3 +166,4 @@ Acceptance scenarios:
 14. Manual prefix/section confirmation adds only missing coverage, including the final fragment, and never changes word statuses.
 15. Presets, advanced controls, indicators, tracking disable, and reset work without retroactively recalculating history.
 16. Distinct days counts local dates rather than views; ties use latest lookup, and weekly reports use Monday-through-Sunday boundaries.
+17. A preview expanded into the full editor yields one view for that lookup; cancelling draft changes does not erase the display event or create a personal term.

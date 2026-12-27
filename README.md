@@ -21,6 +21,7 @@ The main workflow is to import a text, read it with dictionary assistance, selec
 - Desktop Chrome and Firefox use on a private network, protected by a single-user login.
 - Per-language reading and vocabulary statistics, translation-view history, and a weekly Most looked-up terms report ranked by display count.
 - Configurable estimated reading tracking based on visibility time and sequential progress, with presets, advanced settings, optional indicators, and manual confirmation.
+- A reader visually close to the user-provided LingQ screenshot, with a Lute v3-inspired term editor in the right panel.
 
 These are planned features, not implemented functionality. See the documentation for scope, behavior, and remaining questions.
 
@@ -29,7 +30,7 @@ These are planned features, not implemented functionality. See the documentation
 | Area                | Direction                                                      |
 |---------------------|----------------------------------------------------------------|
 | Backend             | Go modular monolith, `net/http`, REST/OpenAPI                  |
-| Frontend            | TypeScript + React and Vite                                    |
+| Frontend            | TypeScript + React, Vite, and Mantine themed to the agreed reference |
 | Deployment          | Docker Compose                                                 |
 | Japanese analysis   | Kagome                                                         |
 | Database            | PostgreSQL, `pgx`, `sqlc`, SQL migrations                      |
@@ -47,6 +48,7 @@ AnkiConnect integration is also deferred. Frequently looked-up terms will be pri
 - [Architecture](docs/architecture.md)
 - [Domain model](docs/domain-model.md)
 - [Reader behavior](docs/reader.md)
+- [Frontend design and UI references](docs/frontend-design.md)
 - [Statistics and weekly lookup reports](docs/statistics.md)
 - [Technical decisions](docs/technical-decisions.md)
 - [Development roadmap](docs/roadmap.md)

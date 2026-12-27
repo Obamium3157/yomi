@@ -2,6 +2,16 @@
 
 MVP target: desktop Chrome and Firefox, with horizontal text and TBRL. Mobile Safari is deferred with mobile adaptation. Features described here are planned, not implemented.
 
+## Visual shell and full term editor
+
+Use the supplied LingQ screenshot as the primary visual reference and Lute v3 as the functional term-editing reference. The reader has a compact header, quiet white reading surface, inline highlights, and a right-hand full editor, implemented with a customized Mantine theme around the custom text renderer. See [frontend design](frontend-design.md) for component/source links and review rules.
+
+Panel order: exact selected text, lexical interpretation, reading, parents, link-status control, New/Learning/Known/Ignored, definitions, term Markdown note, source context/contextual Markdown note, and Save/Cancel. Parents support search, multiple selection, inline creation, removal, and navigation to their own editor. Keep contextual binding distinct from global vocabulary changes.
+
+Lookup works immediately without requiring a personal-term save or status change. Full-editor changes are explicitly saved/cancelled. Switching words, closing the panel, or opening a parent must protect dirty edits with save/discard/cancel rather than silently losing them or auto-saving parent suggestions. The act of viewing a definition remains a statistics event even if the user later cancels editing.
+
+A lightweight near-word preview can expand into the full panel. Keep one logical display identity across that transition, so the same definition is not counted twice. Avoid blocking native selection or adding a UI component around every token. Do not copy the screenshot's promotional, audio, AI, numbered-stage, or paginated controls into the MVP.
+
 ## Two independent entry points
 
 ### Click an analyzed word
@@ -176,3 +186,6 @@ Prototype targets: open a prepared section of 50,000 code points in approximatel
 17. Tune tracking through presets/Advanced and inspect optional indicators without any code changes or historical recalculation.
 18. Scroll normally, jump, backtrack, reload, and change layout; credit eligible sequential coverage only once. Complete manually without duplicating that coverage.
 19. Disable tracking and verify manual confirmation, position saving, dictionary lookup tracking, and unchanged vocabulary statuses still work.
+20. Expand a quick definition preview into the right panel and verify one translation view for the same lookup, not two.
+21. Navigate to another word/parent or close the editor with dirty edits; verify save/discard/cancel protection and correct action scope.
+22. Compare the reader shell against the supplied screenshot while retaining the agreed Lute-like editor functions and excluding deferred controls.
