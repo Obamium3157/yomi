@@ -31,11 +31,13 @@ func Run(ctx context.Context, cfg config.Config, logger *slog.Logger) error {
 		_, err := queries.CheckConnection(ctx)
 		return err
 	}
+
 	listener, err := net.Listen("tcp", cfg.HTTPAddr)
 	if err != nil {
 		logger.Error("HTTP listener failed; check HTTP_ADDR and whether the port is in use")
 		return fmt.Errorf("listen for HTTP: %w", err)
 	}
+
 	server := &http.Server{
 		Handler:           httpapi.NewHandler(check, cfg.DatabaseTimeout, logger),
 		ReadHeaderTimeout: 5 * time.Second,
@@ -47,7 +49,9 @@ func Run(ctx context.Context, cfg config.Config, logger *slog.Logger) error {
 		// contents. Current handlers log safe diagnostics at their own boundaries.
 		ErrorLog: log.New(serverLogWriter{logger: logger}, "", 0),
 	}
+
 	logger.Info("backend listening", "address", listener.Addr().String())
+
 	return serve(ctx, server, listener, cfg.ShutdownTimeout, logger)
 }
 
@@ -57,6 +61,7 @@ type serverLogWriter struct {
 
 func (w serverLogWriter) Write(data []byte) (int, error) {
 	w.logger.Error("HTTP server diagnostic (details withheld)")
+
 	return len(data), nil
 }
 
@@ -65,6 +70,7 @@ func (w serverLogWriter) Write(data []byte) (int, error) {
 func serve(ctx context.Context, server *http.Server, listener net.Listener, timeout time.Duration, logger *slog.Logger) error {
 	requests, cancelRequests := context.WithCancel(context.Background())
 	defer cancelRequests()
+
 	server.BaseContext = func(net.Listener) context.Context { return requests }
 	result := make(chan error, 1)
 	go func() {
@@ -82,15 +88,18 @@ func serve(ctx context.Context, server *http.Server, listener net.Listener, time
 	logger.Info("backend shutting down")
 	shutdownCtx, cancel := context.WithTimeout(context.Background(), timeout)
 	defer cancel()
+
 	shutdownErr := server.Shutdown(shutdownCtx)
 	if shutdownErr != nil {
 		logger.Warn("graceful HTTP shutdown failed; canceling active requests")
 		cancelRequests()
 		shutdownErr = errors.Join(shutdownErr, server.Close())
 	}
+
 	serveErr := <-result
 	if errors.Is(serveErr, http.ErrServerClosed) {
 		serveErr = nil
 	}
+
 	return errors.Join(shutdownErr, serveErr)
 }

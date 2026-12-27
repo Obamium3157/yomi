@@ -4,6 +4,7 @@ import (
 	"context"
 	"database/sql"
 	"embed"
+	"errors"
 	"fmt"
 	"io/fs"
 
@@ -24,8 +25,10 @@ func Migrate(ctx context.Context, databaseURL string, direction string) error {
 	if err != nil {
 		return fmt.Errorf("parse migration connection settings: %w", err)
 	}
+
 	db := stdlib.OpenDB(*cfg)
 	defer db.Close()
+
 	return migrate(ctx, db, direction)
 }
 
@@ -34,10 +37,12 @@ func migrate(ctx context.Context, db *sql.DB, direction string) error {
 	if err != nil {
 		return fmt.Errorf("open embedded migrations: %w", err)
 	}
+
 	locker, err := lock.NewPostgresSessionLocker()
 	if err != nil {
 		return fmt.Errorf("initialize migration lock: %w", err)
 	}
+
 	provider, err := goose.NewProvider(
 		goose.DialectPostgres,
 		db,
@@ -45,19 +50,23 @@ func migrate(ctx context.Context, db *sql.DB, direction string) error {
 		goose.WithDisableGlobalRegistry(true),
 		goose.WithSessionLocker(locker),
 	)
+
 	if err != nil {
 		return fmt.Errorf("initialize migrations: %w", err)
 	}
+
 	switch direction {
 	case "up":
 		_, err = provider.Up(ctx)
 	case "down":
 		_, err = provider.Down(ctx)
 	default:
-		return fmt.Errorf("unsupported migration direction")
+		return errors.New("unsupported migration direction")
 	}
+
 	if err != nil {
 		return fmt.Errorf("migrate database: %w", err)
 	}
+
 	return nil
 }

@@ -15,6 +15,7 @@ func Open(ctx context.Context, databaseURL string, timeout time.Duration) (*pgxp
 	if err != nil {
 		return nil, fmt.Errorf("parse PostgreSQL connection settings: %w", err)
 	}
+
 	cfg.ConnConfig.ConnectTimeout = timeout
 	cfg.MaxConns = 10
 	cfg.MinConns = 0
@@ -23,11 +24,14 @@ func Open(ctx context.Context, databaseURL string, timeout time.Duration) (*pgxp
 	if err != nil {
 		return nil, fmt.Errorf("create PostgreSQL pool: %w", err)
 	}
+
 	checkCtx, cancel := context.WithTimeout(ctx, timeout)
 	defer cancel()
+
 	if err := pool.Ping(checkCtx); err != nil {
 		pool.Close()
 		return nil, fmt.Errorf("connect to PostgreSQL: %w", err)
 	}
+
 	return pool, nil
 }
