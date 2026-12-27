@@ -1,6 +1,6 @@
 # Architecture
 
-Status: design specification. No application components described here have been implemented.
+Status: design specification. The [backend runtime and development environment](backend-development.md) are implemented; the product modules and frontend below remain planned.
 
 ## Architectural direction
 
@@ -27,7 +27,7 @@ Go application
           +-- Persistent file storage, when needed
 ```
 
-Go serves the compiled React/TypeScript frontend and a same-origin REST API documented with OpenAPI. Vite serves the frontend during development; Mantine supplies themed application controls and layout. Docker Compose runs Go and PostgreSQL on Linux; prefer a small Debian-based application runtime image. None of these application components exist yet.
+The planned Go application serves the compiled React/TypeScript frontend and a same-origin REST API documented with OpenAPI. Vite will serve the frontend during development; Mantine supplies themed application controls and layout. Docker Compose currently runs the Go health API and PostgreSQL, using a small Debian-based application runtime image. Frontend serving and product API operations are not implemented yet.
 
 ## Frontend composition
 

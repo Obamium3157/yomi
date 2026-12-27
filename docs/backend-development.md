@@ -1,0 +1,109 @@
+# Backend runtime and development
+
+## Implemented boundary
+
+`cmd/yomi` runs the infrastructure API using `net/http`, JSON `slog` logging, and a `pgx` connection pool. No frontend, account, product schema, or feature endpoints exist. The initial [OpenAPI contract](../api/openapi.json) documents the health operations and common error shape.
+
+The initial migration creates only the `yomi` PostgreSQL namespace. With the default PostgreSQL search path, Goose stores migration history in `public.goose_db_version`. This is not a commitment to a product data model. Future product migrations must be separate, explicit SQL files.
+
+## Clean-checkout startup
+
+Requirements: Docker Engine and Compose v2 supporting `--wait` and completed-service dependencies; Linux containers. Native development additionally requires Go 1.27 (the repository environment is 1.27.1). On Windows, start Docker Desktop's Linux engine first.
+
+1. Copy [`.env.example`](../.env.example) to `.env` and set a unique `POSTGRES_PASSWORD`.
+2. Run from the repository root:
+
+```sh
+docker compose up --build --wait --wait-timeout 180 backend
+```
+
+PostgreSQL 17 starts on a private internal Docker network. A one-shot `migrate` service applies embedded SQL before the backend starts. Readiness is available at `http://localhost:8080/health/ready`; liveness at `http://localhost:8080/health/live`. Both support GET and HEAD. The app binds host loopback only; PostgreSQL publishes no host port. No account/authentication boundary is implemented, so do not expose this environment publicly.
+
+```sh
+docker compose logs backend migrate
+docker compose stop backend
+docker compose down
+```
+
+`down` preserves the named `postgres-data` volume. Rebuilding/replacing containers does not reset migration history or database contents. **Do not use `down --volumes` on data you want to keep.** Changing `.env` does not change an existing PostgreSQL role password; update the role through a trusted administrator connection and change the configuration together. Treat `.env`, `docker compose config` output, and container inspection output as sensitive.
+
+## Configuration
+
+| Environment variable | Default  | Contract                                                                  |
+|----------------------|----------|---------------------------------------------------------------------------|
+| `DATABASE_URL`       | required | `postgres://` or `postgresql://` URL with host and database name          |
+| `HTTP_ADDR`          | `:8080`  | IP address, `localhost`, or empty host followed by port 1–65535           |
+| `LOG_LEVEL`          | `info`   | `debug`, `info`, `warn`, `error`                                          |
+| `DATABASE_TIMEOUT`   | `3s`     | Positive Go duration, maximum `1m`; startup connection/readiness deadline |
+| `SHUTDOWN_TIMEOUT`   | `10s`    | Positive Go duration, maximum `1m`; HTTP drain deadline                   |
+
+`pgx` also honors standard PostgreSQL environment settings such as `PGPASSWORD` and TLS parameters in the URL. Compose supplies the password separately through `PGPASSWORD`, so password URL escaping is unnecessary. For native use, export `DATABASE_URL` and `PGPASSWORD` before `go run ./cmd/yomi`; no `.env` loader is included. Supply your own accessible development PostgreSQL server; Compose deliberately does not publish its database port.
+
+Syntax/configuration errors identify the variable and required format without echoing input. Connection, migration, and listener failures produce safe operational guidance; raw driver/parser errors, SQL, passwords, and panic details are not emitted. Internal error chains retain causes for code/tests. Logs include lifecycle events and failed readiness checks, not request bodies, URL queries, or credentials. The standard HTTP server's diagnostic stream is mapped to a fixed structured error event because its content can include request-controlled/panic values; there is no generic panic-to-JSON middleware. Readiness failure logs can repeat at the caller's probing frequency.
+
+The pool permits at most 10 connections and verifies connectivity before HTTP startup. An unavailable database therefore prevents initial startup; after startup, liveness stays 200 during a database outage and readiness returns 503 until queries succeed again. Readiness checks connectivity, **not schema compatibility**. Apply migrations before serving; the normal executable deliberately does not migrate automatically.
+
+HTTP has a 5s header-read timeout, 10s read timeout, 65s write timeout, 60s idle timeout, and 16 KiB header limit. These limits suit the current health-only API; future upload/streaming features must revisit them. Unknown paths return JSON 404; unsupported health methods return JSON 405 with `Allow: GET, HEAD`. Application errors use `{"error":{"code":"...","message":"..."}}`. Standard-library protocol errors (for example malformed HTTP) are outside this application envelope.
+
+## Migration and query workflow
+
+```sh
+docker compose run --rm migrate
+```
+
+Native equivalent (with the environment configured):
+
+```sh
+go run ./cmd/yomi migrate up
+```
+
+Migrations are embedded in the binary from `internal/database/migrations/*.sql`; rebuild the image when SQL changes. Use sequential names such as `00002_description.sql` and Goose `-- +goose Up` / `-- +goose Down` sections. Do not edit an applied migration. Migrations use transactions and a PostgreSQL session advisory lock so independent migrators serialize. The CLI bounds migration work to one minute; Goose may additionally spend up to one minute releasing its session lock with detached cleanup. Larger future migrations will need an explicit operational review.
+
+`go run ./cmd/yomi migrate down` (or `docker compose run --rm migrate migrate down`) reverses **one** migration. This is an administrative, potentially destructive command, not part of routine startup. Only exercise rollback on disposable databases unless the migration/data consequences have been reviewed. The namespace rollback intentionally refuses to remove a nonempty schema; it does not use `CASCADE`.
+
+The only query currently generated is the actual readiness query, `SELECT 1`. SQL inputs are authoritative:
+
+```sh
+go run github.com/sqlc-dev/sqlc/cmd/sqlc@v1.30.0 generate
+```
+
+Commit the generated files in `internal/database/dbsql` alongside SQL changes. This pinned command does not install a global executable or add a runtime query layer. Goose and pgx use the dependencies already present in the starting module; `go mod tidy` records direct dependencies and required transitive modules.
+
+## Verification
+
+```sh
+go test ./...
+go test -race ./...
+go vet ./...
+go build ./...
+go run github.com/getkin/kin-openapi/cmd/validate@v0.133.0 api/openapi.json
+```
+
+Run `gofmt` on changed Go files. `go test` without `TEST_DATABASE_URL` **skips PostgreSQL integration tests**, but still runs configuration, HTTP, contract, cancellation, and shutdown tests. A passing unit-only run is not proof of database/container behavior.
+
+To run all tests against a fresh disposable PostgreSQL server:
+
+```sh
+docker compose -p yomi-integration -f compose.test.yaml up --abort-on-container-exit --exit-code-from test
+docker compose -p yomi-integration -f compose.test.yaml down
+```
+
+This standalone Compose file never mounts the development data volume. Its database uses tmpfs, no published port, and trust authentication only inside the isolated test network. The Go test container mounts source read-only and downloads dependencies to its own disposable filesystem. Stop/remove these containers after testing; do not treat the trust-authenticated test server as a production setup.
+
+Alternatively set `TEST_DATABASE_URL` to a **disposable** PostgreSQL server's admin database with `CREATEDB` privileges and run `go test -race -count=1 ./...`. `internal/testdb.New` creates a random database per test, registers forced-drop cleanup, and returns a URL referencing only that database. Tests never apply migrations against the supplied admin database. A failed connection is a failure, not a skip. Abruptly killing the test process can leave `yomi_test_*` databases behind; clean those up only on the designated disposable server.
+
+PostgreSQL tests cover generated connectivity queries, migration up/repeat/down/reapply, transactional rollback on failed down, concurrent migration locking, lost-database readiness/liveness, and pool cleanup after partial startup failure. HTTP shutdown tests coordinate request/drain/cancellation events without sleep-based assertions.
+
+[CI](../.github/workflows/backend.yml) runs formatting, dependency/generation drift, OpenAPI validation, vet, race-enabled tests against PostgreSQL, and build. Its Compose smoke test builds the production image, verifies health during database outage/recovery, recreates containers while preserving migration history, and checks successful shutdown and closed database sessions. This requires a Linux Docker-capable runner; it is not a claim that those checks ran in every local environment.
+
+## Production image and shutdown
+
+```sh
+docker build -t yomi-backend:local .
+```
+
+The multi-stage image builds a static Go executable and runs as numeric non-root UID/GID 65532 in Debian bookworm-slim with CA certificates. Curl supports Compose's HTTP readiness check. The image contains no frontend, `.env`, or product assets. Production operators must supply a PostgreSQL URL/credentials, appropriate TLS, network isolation, migration execution, and persistent database storage. The development Compose superuser is not a production least-privilege deployment design; backup/restore and account provisioning remain later work.
+
+SIGINT/SIGTERM initiates HTTP draining before closing the database pool. Existing requests are allowed to complete until `SHUTDOWN_TIMEOUT`; on expiry, their contexts are canceled and connections are closed, and the process reports failure rather than claiming graceful completion. Current database operations honor request contexts and release acquired connections before pool shutdown. The implementation is not a guarantee of bounded exit for future handlers that ignore cancellation or leak pool acquisitions. Compose allows 15s before force-killing the default 10s drain; increase its stop grace period if changing the timeout. The serving goroutine is always joined.
+
+See the [implementation/effects review](backend-review.md) for ownership choices and verification limitations.

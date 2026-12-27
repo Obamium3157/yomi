@@ -1,0 +1,65 @@
+name: Backend
+on: [push, pull_request]
+permissions:
+  contents: read
+jobs:
+  verify:
+    runs-on: ubuntu-latest
+    services:
+      postgres:
+        image: postgres:17.7-bookworm
+        env:
+          POSTGRES_USER: yomi_test
+          POSTGRES_DB: postgres
+          POSTGRES_HOST_AUTH_METHOD: trust
+        ports: [5432:5432]
+        options: >-
+          --health-cmd "pg_isready -U yomi_test -d postgres"
+          --health-interval 2s --health-timeout 3s --health-retries 30
+    env:
+      TEST_DATABASE_URL: postgres://yomi_test@localhost:5432/postgres?sslmode=disable
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-go@v5
+        with:
+          go-version-file: go.mod
+          cache: true
+      - name: Formatting
+        run: test -z "$(gofmt -l cmd internal api)"
+      - name: Dependencies
+        run: |
+          go mod tidy
+          git diff --exit-code -- go.mod go.sum
+      - name: Generated SQL
+        run: |
+          go run github.com/sqlc-dev/sqlc/cmd/sqlc@v1.30.0 generate
+          git diff --exit-code -- internal/database/dbsql
+          test -z "$(git ls-files --others --exclude-standard internal/database/dbsql)"
+      - run: go vet ./...
+      - run: go test -race -count=1 ./...
+      - run: go build ./...
+      - name: Validate OpenAPI
+        run: go run github.com/getkin/kin-openapi/cmd/validate@v0.133.0 api/openapi.json
+      - name: Compose smoke test
+        env:
+          POSTGRES_PASSWORD: ${{ github.run_id }}-${{ github.run_attempt }}-disposable
+        run: |
+          docker compose config --quiet
+          docker compose up --build --wait --wait-timeout 180 backend
+          curl --fail http://localhost:8080/health/live
+          curl --fail http://localhost:8080/health/ready
+          docker compose stop db
+          curl --fail http://localhost:8080/health/live
+          test "$(curl --silent --output /dev/null --write-out '%{http_code}' http://localhost:8080/health/ready)" = 503
+          docker compose start --wait db
+          curl --fail --retry 10 --retry-all-errors --retry-delay 1 http://localhost:8080/health/ready
+          docker compose up --force-recreate --wait --wait-timeout 60 backend
+          docker compose exec -T db psql -U yomi -d yomi -tAc "SELECT max(version_id) FROM goose_db_version WHERE is_applied" | grep -x '1'
+          docker compose stop backend
+          test "$(docker inspect --format '{{.State.ExitCode}}' "$(docker compose ps -aq backend)")" = 0
+          docker compose exec -T db psql -U yomi -d yomi -tAc "SELECT count(*) FROM pg_stat_activity WHERE datname = current_database() AND backend_type = 'client backend' AND pid <> pg_backend_pid()" | grep -x '0'
+      - name: Cleanup disposable Compose data
+        if: always()
+        env:
+          POSTGRES_PASSWORD: ${{ github.run_id }}-${{ github.run_attempt }}-disposable
+        run: docker compose down --volumes

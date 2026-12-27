@@ -2,7 +2,7 @@
 
 ## Read before changing code
 
-Yomi is a personal, Japanese-first, multilingual reading application. The repository currently contains a Go module, specifications, a visual reference, and coding/frontend skills; application code and build infrastructure are not yet implemented. Do not describe planned features as working functionality.
+Yomi is a personal, Japanese-first, multilingual reading application. The repository contains a Go backend runtime, PostgreSQL development/verification infrastructure, specifications, a visual reference, and coding/frontend skills. Product modules and frontend are not yet implemented. Do not describe planned features as working functionality.
 
 Read the relevant specifications before implementing a feature:
 
@@ -60,3 +60,10 @@ Read [docs/frontend-design.md](docs/frontend-design.md) and the project-local [s
 - Regenerate/type-check contracts and SQL code when their inputs change. When Docker/migrations change, verify the actual configuration, fresh setup, and persistent-data behavior in a safe environment.
 - For documentation-only changes, check local links and consistency; do not present that as application or browser testing. Record concrete runnable commands here when infrastructure exists.
 - Report checks actually run and their outcomes, plus skipped checks and reasons. A successful build, mock, placeholder, or untested visual guess is not proof of an end-to-end feature. Keep the final summary concise and name affected paths.
+
+### Backend verification commands
+
+- `go test ./...`, `go vet ./...`, `go build ./...`; use `go test -race ./...` where supported.
+- `go run github.com/sqlc-dev/sqlc/cmd/sqlc@v1.30.0 generate`; commit regenerated `internal/database/dbsql` files with their SQL inputs.
+- `go run github.com/getkin/kin-openapi/cmd/validate@v0.133.0 api/openapi.json` validates the initial contract.
+- `docker compose -p yomi-integration -f compose.test.yaml up --abort-on-container-exit --exit-code-from test` runs tests with disposable PostgreSQL; then `docker compose -p yomi-integration -f compose.test.yaml down` removes the test containers. Integration tests skip without `TEST_DATABASE_URL`; see [backend development](docs/backend-development.md).

@@ -6,7 +6,7 @@ The main workflow is to import a text, read it with dictionary assistance, selec
 
 ## Project status
 
-The repository contains specifications, a visual reference, a frontend skill, and a Go module; the application and build infrastructure are not implemented yet.
+The Go backend runtime, PostgreSQL development environment, health API, migrations, and backend CI are implemented. The reading application, authentication, and frontend are not implemented yet.
 
 The Japanese-first MVP plans TXT/EPUB import, horizontal and TBRL reading, arbitrary text selection, dictionary-assisted personal vocabulary, reading/lookup statistics, and backup/restore. See [requirements](docs/requirements.md) for the full scope and exclusions.
 
@@ -37,4 +37,16 @@ See [technical decisions](docs/technical-decisions.md) for versions, rationale, 
 
 ## Running the project
 
-Startup instructions will be added when an executable application and Docker configuration exist. No build or deployment commands are available yet.
+Prerequisite: Docker Engine with Compose v2 (Linux containers; on Windows, start Docker Desktop).
+
+1. Copy `.env.example` to `.env` (`cp .env.example .env`, or `Copy-Item .env.example .env` in PowerShell).
+2. Set `POSTGRES_PASSWORD` in `.env` to a unique local password. Never commit this file.
+3. From the repository root, run:
+
+```sh
+docker compose up --build --wait --wait-timeout 180 backend
+```
+
+This builds the backend, starts PostgreSQL, applies migrations, and waits for readiness. Check `http://localhost:8080/health/live` and `http://localhost:8080/health/ready`. There is no UI yet. PostgreSQL is not exposed on the host; HTTP binds only to loopback.
+
+`docker compose down` stops the environment without deleting database data. See [backend development](docs/backend-development.md) for configuration, migrations, tests, production-image usage, and recovery limitations.
