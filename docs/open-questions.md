@@ -4,7 +4,7 @@ Only unresolved details belong in the question lists. Consult the linked specifi
 
 ## Before vocabulary persistence and synchronization
 
-- Specify the status-change preview UI and transaction-level fixtures for agreed parent-adoption, preserve-on-unlink, replacement, and second-parent rules; these rules are no longer open product questions.
+- Specify the preview UI for the agreed [relationship transitions and transaction scope](domain-model.md#relationship-transitions); implement the fixtures defined there rather than reopening the policy.
 - Verify deeper-chain synchronization and cycle prevention with transaction-level tests. The default is bidirectional family synchronization, not one-way inheritance.
 - How are equivalent dictionary entries and manually created terms deduplicated without merging homographs or different senses?
 - What confidence rules justify an unambiguous automatic occurrence binding? Unknown/ambiguous cases must not become Known from candidates alone.

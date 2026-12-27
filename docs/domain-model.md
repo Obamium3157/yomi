@@ -87,7 +87,7 @@ Statuses are **New, Learning, Known, Ignored**. Learning has one stage. Keep the
 
 The initial policy copies Lute's linked-family behavior:
 
-- A term with exactly one parent can enable status linking, on by default.
+- A term with exactly one parent can enable status linking; defaults depend on the relationship transition below, not parent count alone.
 - A term with zero or multiple parents cannot enable status linking.
 - Changing a linked child's status updates the parent and other linked family members; changing the parent does the same.
 - A linked form cannot retain an independent explicit status. Disable linking before treating a difficult form separately.
@@ -95,14 +95,46 @@ The initial policy copies Lute's linked-family behavior:
 
 Treat active status links as synchronization edges over the acyclic parent graph. Apply an explicit status change transactionally to the connected linked family, not through recursive frontend updates. Keep the policy isolated from the analyzer and UI so future changes are local. One-way inheritance and explicit child overrides are not competing defaults.
 
-| Relationship change | Status consequence |
-| --- | --- |
-| Enable linking | Child adopts the parent's status, including when existing statuses differ |
-| Disable or remove a link | Preserve the child's current status |
-| Add a second parent | Disable linking and preserve the child's current status |
-| Replace a parent while retaining linking | Adopt the new parent's status; do not propagate the old child's status into the new parent |
+### Relationship transitions
 
-Preview affected statuses before saving relationship changes. Test transitions, family effects, and deeper chains transactionally. For example, with `食べます` and `食べなかった` linked to `食べる`, setting `食べます` to Known makes all three Known; unlink `食べなかった` first to study it independently as Learning.
+Evaluate parent counts against the persisted state before the edit and the final state submitted on Save. Changes within an unsaved form have no synchronization side effects.
+
+| Relationship change | Resulting link state | Status consequence |
+| --- | --- | --- |
+| No parents to one parent | Enabled by default in the form; user may disable before Save | If enabled, adopt the parent's status; otherwise preserve current statuses |
+| One parent to no parents | Disabled | Preserve current statuses |
+| One parent to multiple parents | Disabled | Preserve current statuses |
+| Multiple parents to one parent | Remains disabled unless the user explicitly enables it | If explicitly enabled, adopt the remaining parent's status; otherwise preserve current statuses |
+| Multiple parents to multiple parents | Disabled | Preserve current statuses |
+| Replace the sole parent with linking retained | Enabled | Adopt the new parent's status; never propagate the old child's status into the new parent |
+| Replace the sole parent with linking disabled | Disabled | Preserve current statuses |
+| Explicitly enable linking with one parent | Enabled | Adopt the parent's status, including when existing statuses differ |
+| Explicitly disable linking | Disabled | Preserve current statuses |
+
+An unchanged sole parent retains the saved link state unless the user explicitly toggles it. Removing extra parents makes linking available but does not restore an earlier enabled state automatically. A replacement is one operation over the final parent set, not two separately committed transitions through zero parents.
+
+### Propagation and transaction scope
+
+Every connected group of active status links must have one shared status. Adopting a parent's status therefore applies to the child **and every descendant reachable through an uninterrupted chain of active status links**, at any depth. An inactive link stops propagation into that branch; ancestry alone does not synchronize statuses.
+
+For relationship edits, detach any old status link before determining the child's resulting linked group. The destination parent's current status wins when a link is enabled or a linked parent is replaced. Its existing linked family already has that status and is not changed to the child's previous status. The former parent's remaining group keeps its current status. Disabling a link splits a group without changing the statuses of either resulting group.
+
+Apply the final relationship set, effective link state, all required status updates, and status-change records atomically:
+
+1. Validate the final parent set and reject self-links, duplicates, or cycles.
+2. Resolve the effective link state using the transition table and any explicit user choice.
+3. Determine groups after old links are detached and new links are applied; select the destination parent's status for any adoption.
+4. Preview all terms whose statuses would change, including linked descendants, before Save. Revalidate against current persisted state on commit so the preview is not permission to apply stale consequences silently.
+5. Commit relationships, statuses, and history together, or leave all unchanged on failure. Intermediate form edits and retries must not produce separate propagation or duplicate history.
+
+Status changes caused by relationship edits are synchronized effects of that operation, not independent manual learning actions. Follow the [statistics provenance and counting policy](statistics.md#mvp-dashboard); do not emit a transition for a term whose status did not change.
+
+Examples (arrows run from parent to child and denote active status links):
+
+- Explicit status update: with `食べます` and `食べなかった` linked to `食べる`, setting `食べます` to Known makes all three Known. Unlink `食べなかった` first to study it independently as Learning.
+- Parent replacement: initially `A: Learning -> B: Learning -> C: Learning`, with separate `X: Known`. Replacing B's parent A with X while retaining linking yields `X: Known -> B: Known -> C: Known`; A remains Learning. If B-to-C linking is disabled, C keeps its own status instead.
+
+Transaction-level fixtures must cover each table row, manual opt-out/opt-in, multiple-to-single reduction without automatic re-enabling, linked descendants at multiple depths, inactive branch boundaries, preservation of the former parent's group, and atomic replacement without transient zero-parent effects. Also verify rollback and retry deduplication.
 
 Vocabulary totals count personal term identities, not occurrences or arbitrary parent families. Record explicit changes separately from synchronized effects and distinguish repeated transition events from distinct terms entering Known. See [statistics](statistics.md); lookup ranking never changes status.
 
