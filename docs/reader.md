@@ -4,13 +4,11 @@ MVP target: desktop Chrome and Firefox, with horizontal text and TBRL. Mobile Sa
 
 ## Visual shell and full term editor
 
-Use the supplied LingQ screenshot as the primary visual reference and Lute v3 as the functional term-editing reference. The reader has a compact header, quiet white reading surface, inline highlights, and a right-hand full editor, implemented with a customized Mantine theme around the custom text renderer. See [frontend design](frontend-design.md) for component/source links and review rules.
-
-Panel order: exact selected text, lexical interpretation, reading, parents, link-status control, New/Learning/Known/Ignored, definitions, term Markdown note, source context/contextual Markdown note, and Save/Cancel. Parents support search, multiple selection, inline creation, removal, and navigation to their own editor. Keep contextual binding distinct from global vocabulary changes.
+Follow [frontend design](frontend-design.md) for the visual shell, component foundation, panel field order, and excluded reference controls. This document owns editor interactions and selection behavior. Keep contextual binding distinct from global vocabulary changes.
 
 Lookup works immediately without requiring a personal-term save or status change. Full-editor changes are explicitly saved/cancelled. Switching words, closing the panel, or opening a parent must protect dirty edits with save/discard/cancel rather than silently losing them or auto-saving parent suggestions. The act of viewing a definition remains a statistics event even if the user later cancels editing.
 
-A lightweight near-word preview can expand into the full panel. Keep one logical display identity across that transition, so the same definition is not counted twice. Avoid blocking native selection or adding a UI component around every token. Do not copy the screenshot's promotional, audio, AI, numbered-stage, or paginated controls into the MVP.
+A lightweight near-word preview can expand into the full panel without blocking native selection. Preserve its logical lookup identity across surfaces under the [translation-view policy](statistics.md#what-counts-as-a-translation-view).
 
 ## Two independent entry points
 
@@ -58,9 +56,7 @@ Term note: ...
 Context note: ...
 ```
 
-The link checkbox is enabled only with exactly one parent and is checked by default. It controls bidirectional family synchronization, not one-way inheritance. A form must be unlinked to have an independent status; adding a second parent disables linking. See [technical decisions](technical-decisions.md).
-
-Enabling a link makes the child take the parent's status; disabling/removing a link or adding a second parent preserves the child's current status. Preview affected statuses before saving relationship changes. A parent replacement that leaves linking enabled adopts the new parent's status rather than silently updating the new parent from the old child status.
+The link checkbox follows [Learning state](domain-model.md#learning-state), including its eligibility/default and relationship-transition table. Preview affected statuses before saving relationship changes.
 
 Parent tags are navigable to their term cards. A new parent's details must be user-controlled; automatic copying of every child field is not required.
 
@@ -86,13 +82,7 @@ Editing a term's parent relationships is a vocabulary-level action. The panel sh
 
 ## Contextual disambiguation
 
-For `かえる`, show candidate interpretations such as `変える`, `買える`, and `替える`. A term such as `買える` can separately connect to its dictionary form `買う`.
-
-Before a choice is made, display New and an ambiguity marker, even if a candidate is Known. Ambiguity is not an additional learning status. After the user chooses a term, show that term's status for this occurrence only. Do not apply a choice to every equal surface string.
-
-Automatic binding is allowed when unambiguous. Manual bindings always win. Parent suggestions and competing lexical candidates are different lists and must not be conflated.
-
-Do not automatically split every dictionary sense into a personal term. Allow user-created separate entries and definition selection where different interpretations need independent study.
+Present occurrence-specific lexical candidates separately from parent suggestions, following [Contextual disambiguation](domain-model.md#contextual-disambiguation). After resolution, show the chosen term's status for that occurrence. Allow user-created separate entries and definition selection for independent study; do not automatically split dictionary senses.
 
 ## Layout, ranges, and overlaps
 
@@ -107,15 +97,13 @@ Example overlap in `日本語を勉強している。`: saved terms `日本` and
 
 ## Status interaction
 
-Offer New, Learning, Known, and Ignored. Learning has one stage. A status change on a linked term applies to its linked family in both directions. The panel should indicate linked status and make the scope of the operation visible.
-
-For example, marking linked `食べます` Known also marks parent `食べる` and linked sibling `食べなかった` Known. Unlink the difficult form before assigning an independent Learning status. Do not implement silent local overrides while linking remains enabled.
+Offer the four statuses from [Learning state](domain-model.md#learning-state). Indicate linking and the family-wide scope of status operations; independent study requires unlinking, not a local override.
 
 ## Notes and furigana
 
 Term and contextual notes accept Unicode Markdown, rendered without arbitrary HTML. A contextual note does not require saving a term.
 
-MVP imports remove supported furigana markup before canonical text and offsets are generated. EPUB cleanup preserves ruby base text and excludes reading annotations. TXT cleanup recognizes explicit syntax; ambiguous parentheses require optional previewed cleanup. Do not display furigana in MVP; readings can appear in the dictionary panel.
+Import cleanup is specified in [Content import and reader layout](architecture.md#content-import-and-reader-layout). Do not display furigana in MVP; readings can appear in the dictionary panel.
 
 Later furigana display must allow any combination of New, Learning, Known, and Ignored, plus per-term show/hide overrides. Generated reading markup must never alter source-text selection or offsets.
 
@@ -130,34 +118,13 @@ Later furigana display must allow any combination of New, Learning, Known, and I
 
 ## Translation-view tracking
 
-When a user actually sees a selected term's definition, record one qualified view for that logical panel opening and lexical identity. Do not count clicks that fail to display a definition, prefetching, loading/error states, React rerenders, or duplicate event delivery. Changing dictionary sources for the same term in the same opening does not add another view; closing and deliberately reopening does.
-
-If the user selects a different lexical candidate and its definition is displayed, record that candidate's view separately. Candidate-list display alone is not a view for every candidate. Unresolved activity must not be assigned to all meanings of `かえる`. External-site navigation is a separate event because the reader cannot verify that a translation was seen there.
-
-Opening a definition does not require saving a term, marking it Learning, or lowering a Known status. Capture context for later review and count concrete identities rather than status-linked families. See [statistics](statistics.md) for the full policy.
-
-The statistics screen provides on-demand reports. At the first visit after a calendar week ends, offer the prior week's Most looked-up terms report, using the user timezone and a persistent presentation marker. It ranks by count, includes Known terms, hides Ignored by default, and opens source contexts. This is a consultation-frequency report, not a memory assessment.
-
-Track active reading time separately from panel-open events; exclude background and idle periods. Only one active visible tab accrues time; the initial idle timeout is five minutes and is configurable. Visibility or scrolling alone is not sufficient to credit reading volume.
+Confirm actual user-requested definition displays at the presentation boundary and retain lookup identity across preview/editor transitions. Capture lexical identity and source context independently of vocabulary saves or status changes. [Statistics](statistics.md#what-counts-as-a-translation-view) owns qualification, retries/reopening, candidate/source changes, external navigation, and report behavior; active time is separate from display events and volume credit.
 
 ## Configurable reading tracking
 
-Estimate read coverage using time of eligible visibility together with sequential forward progress over stable logical source fragments. Do not equate scroll distance with read text or infer unseen ranges from a jump. Apply the same source-based rules to horizontal and TBRL modes.
+Expose the controls and defaults in [User-facing settings](statistics.md#user-facing-settings), with exact parameters under Advanced and optional unobtrusive credited/pending indicators. Apply the same source-based policy in horizontal and TBRL layouts.
 
-Default to automatic tracking with manual controls always available. Reader settings offer:
-
-- **Automatic reading tracking** on/off.
-- **Conservative / Balanced / Fast** presets; numerical parameters are tuned in the prototype, with Balanced as the initial default.
-- **Reading pace**, separately per language; Japanese uses non-whitespace characters per minute.
-- **Minimum visible portion** and **Idle timeout** under Advanced.
-- **Show tracking indicators** for unobtrusive credited/pending fragment feedback.
-- **Reset to defaults**, without resetting reading history.
-
-Derive exposure duration from fragment length and configured pace, rather than asking users to tune equivalent pace and duration fields independently. Do not automatically calibrate pace from the same uncertain reading estimates. Switching settings affects subsequent evaluation only; do not reprocess past exposure to change historical totals.
-
-**Mark read up to here** confirms a section prefix; **Complete section** confirms the whole section, including the final fragment. Make the action scope clear. Both add only uncovered ranges, so completion cannot double-charge previously estimated volume. Provide a correction path for wrong credits. Neither manual confirmation nor scrolling changes word statuses.
-
-Save reading position promptly regardless of tracking mode. Revisit/reload, font or viewport changes, and writing-mode switches must not duplicate credits. Rereading uses an explicit action/session rather than ordinary backward navigation. Dictionary consultation can count as active study time, but must not automatically credit every visible fragment. See [statistics](statistics.md) for the canonical counting policy and remaining tuning details.
+Keep **Mark read up to here**, **Complete section**, correction, and explicit rereading accessible, with action scope clear before applying. Save position promptly regardless of tracking mode. [Automatic reading tracking](statistics.md#automatic-reading-tracking) owns visibility/progression eligibility, deduplication, active time, manual coverage, and prospective-only configuration changes. Neither scrolling nor read confirmation changes word statuses.
 
 ## Keyboard, accessibility, and performance
 

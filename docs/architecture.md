@@ -31,11 +31,11 @@ Go serves the compiled React/TypeScript frontend and a same-origin REST API docu
 
 ## Frontend composition
 
-Follow the user's supplied LingQ screenshot for visual structure and Lute v3 for term-editor functionality. Build a shared Mantine theme for typography, surfaces, spacing, and controls; reuse AppShell, Combobox, tables, dialogs, and inputs without introducing a second competing UI kit. The custom reader owns native source text, selection, annotation layers, and TBRL; do not make every token a heavy Mantine component.
+Use the shared Mantine theme and reusable controls specified in [frontend design](frontend-design.md). The custom reader owns native text, source-range mapping, selection, annotation layers, and TBRL; avoid heavy library components per token.
 
 Separate the reader surface, quick definition preview, full right-hand editor, and editor draft state. Exact names are implementation details, not a requirement for generic frameworks. A preview-to-panel expansion keeps its logical lookup identity. Form drafts are distinct from persisted vocabulary, lookup events, and source-range selection, so fetching or displaying a definition cannot silently save terms or parent relationships.
 
-Support explicit Save/Cancel and dirty-edit protection for word changes, parent navigation, and closure. Term editing can modify global vocabulary while occurrence binding/notes target a source range; make that scope explicit in application operations and confirmations. Do not copy LingQ's promotional/audio/gamification/page controls into the agreed MVP. See [frontend design](frontend-design.md) for visual rules, selected library links, and recommended agent review guidance.
+Term editing can modify global vocabulary while occurrence binding/notes target a source range; make that scope explicit in application operations and confirmations. Editor commit/navigation behavior is specified in [reader behavior](reader.md#visual-shell-and-full-term-editor).
 
 ## Module boundaries
 
@@ -73,13 +73,9 @@ An unsupported language must still allow text display, manual selection, term cr
 
 ## Text and coordinates
 
-The immutable canonical section text produced by import is the source of truth. Tokens and term occurrences refer to source ranges; token IDs are not durable annotation anchors. Preserve the uploaded source separately for possible reimport.
+Use the [source-range contract](domain-model.md#source-ranges) at persistence, analyzer, and browser boundaries; cache byte/code-point/UTF-16 conversion indexes where useful. Preserve uploaded sources separately for possible reimport.
 
-Persist and exchange Unicode code-point offsets using half-open ranges `[start, end)`. Map Kagome/Go UTF-8 byte positions to code points and browser DOM UTF-16 positions to/from code points explicitly. Cache conversion indexes where useful. Grapheme boundaries govern user selection but are not the stored coordinate unit.
-
-Display text must not be silently normalized or rewritten. Search normalization operates on separate lookup keys and must not invalidate original-text offsets. Normalization and case handling may differ by language.
-
-Browser selection should respect user-perceived character boundaries, including combining marks. MVP rendering supports horizontal text and TBRL through `writing-mode: vertical-rl`; full RTL-script support is deferred, not prohibited by the data model.
+Display text must not be silently normalized or rewritten. Search normalization uses separate lookup keys and may differ by language. TBRL uses `writing-mode: vertical-rl`; deferred RTL-script support must not be prohibited by the core model.
 
 ## Content import and reader layout
 
@@ -93,11 +89,7 @@ Displayed furigana and canonical-text editing are future features. Later furigan
 
 ## Vocabulary identity and synchronization
 
-Written strings are lookup keys, not unique lexical identities. Each occurrence may have several candidates and at most one chosen term. Manual resolution applies to that occurrence. Unresolved ambiguous text remains New with a separate ambiguity indicator even when a candidate is Known.
-
-Initially use Lute-like bidirectional status synchronization: a child with exactly one parent may opt into linking, enabled by default; zero/multiple parents disable linking. An explicit status change updates the connected linked family, not just descendants. Independent difficult forms must unlink first. Keep this policy in the vocabulary module, not duplicated in the frontend or analyzer. Parent topology remains directed and acyclic even though status updates are bidirectional.
-
-Enabling a link adopts the parent's status; unlinking/removing it or adding a second parent preserves the child's current status. Retaining a link after parent replacement adopts the new parent's status. Preview consequences and add deeper-chain/transition fixtures. The previously discussed one-way inheritance and explicit child overrides are not the selected default. See [technical decisions](technical-decisions.md).
+The vocabulary module owns transactional family-status operations; do not duplicate this policy in the frontend or analyzer. The reader owns occurrence-specific resolution, distinct from global vocabulary edits. [Domain model](domain-model.md#contextual-disambiguation) defines lexical identity and ambiguity; [Learning state](domain-model.md#learning-state) defines synchronization and relationship transitions.
 
 ## Dictionary integration
 
@@ -117,9 +109,7 @@ Record source versions, attribution, and provenance. A separate JMdict license a
 
 ## Persistence and background work
 
-Use PostgreSQL, `pgx`, `sqlc`, and SQL migrations. The backend uses Go `net/http`; no additional router is required initially. Keep Go 1.27 as declared in `go.mod`; Go 1.27.1 was verified in the development environment.
-
-Do not introduce Redis or a message broker for the MVP without evidence of need. If imports require durable background work, a database-backed job mechanism is the first option to evaluate.
+Use the stack and versions in [technical decisions](technical-decisions.md#selected-implementation-choices); no additional HTTP router is required initially. If imports require durable background work, evaluate a database-backed job mechanism before adding Redis or a broker.
 
 Persistent data must survive container replacement. Manual backup creates a consistent archive downloaded through the browser to the user's device. Include a database snapshot, document sources, settings, and required non-reproducible files. Coordinate snapshots with file writes so references remain valid. Large reinstallable dictionaries are an optional inclusion; excluded resources need reinstall metadata. Restore validates archive versions and contents before replacing data and must be tested end to end.
 
@@ -135,17 +125,11 @@ Vocabulary operations record status transitions and distinguish explicit changes
 
 Keep reading eligibility in a configurable, testable policy independent of DOM measurement. The frontend measures eligible visibility and sequential progression over stable source fragments in horizontal/TBRL layouts; the application persists idempotent credits and validates source-range boundaries. Do not upload or persist every scroll event simply to support statistics. Explicit manual confirmation and corrections use the same coverage accounting to avoid double counting.
 
-Reader settings expose tracking on/off, presets, per-language pace, minimum visible portion, idle timeout, indicators, and reset. Preset numerical values are prototype-tuned. Default idle pause is five minutes; only one active visible tab accrues time. Do not automatically learn reading speed from these estimates. Configuration affects future evaluation, not automatic historical recalculation. Position saving and vocabulary status operations are independent of this policy.
-
-Weekly rankings are on-demand queries over qualified displays, ordered by count per concrete term, latest lookup for equal counts, and stable identity as a final tie-breaker; paginate at 20 rows. Use Monday-through-Sunday weeks and the user's saved timezone, initialized once from the browser. Preserve unresolved activity separately and do not aggregate arbitrary parents. Include Known, hide Ignored by default, and never mutate statuses from a report. A persisted presentation marker supports offering the prior week's report at the next visit without a scheduler.
-
-Retain activity history without automatic expiry. Activity/credit provenance, heuristic settings, timezone, and weekly presentation state belong in backups, even when report aggregates are reproducible. Dictionary removal must not destroy lookup identity or context.
+The [statistics policy](statistics.md) owns settings, counting defaults, history retention, and reporting boundaries. Position saving and vocabulary status operations remain independent of tracking. Weekly rankings are on-demand queries, with a persisted presentation marker rather than a scheduler. Keep backup-worthy source history/settings distinct from rebuildable aggregates; dictionary removal must not destroy lookup identity or context.
 
 ## Future AnkiConnect integration
 
-Keep report queries and selection independent of an export adapter. Later, a user-confirmed export can prioritize frequently looked-up terms, map definitions/readings/context to a chosen deck and note type, and record stable exported-note identities to prevent duplicates. Export does not change term status.
-
-AnkiConnect runs on the device hosting Anki, potentially separate from the Go container. Do not assume container `localhost` reaches that device or require public exposure. Connectivity and origin/access policy are future deployment decisions. No Anki service or stub is needed for MVP.
+Keep report queries and selection independent of a future export adapter. [Statistics](statistics.md#future-ankiconnect-integration) specifies export data, confirmation, duplicate prevention, and the separate-device connectivity boundary. No Anki service or stub is needed for MVP.
 
 ## Security boundary
 

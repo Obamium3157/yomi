@@ -93,19 +93,28 @@ The initial policy copies Lute's linked-family behavior:
 - A linked form cannot retain an independent explicit status. Disable linking before treating a difficult form separately.
 - Merely being a candidate for an unresolved occurrence never grants its status to that occurrence.
 
-Treat active status links as synchronization edges over the acyclic parent graph. Apply an explicit status change transactionally to the connected linked family, not through recursive frontend updates. Keep the policy isolated so future changes are local. Enabling a link adopts the parent's status; disabling/removing it, including by adding a second parent, preserves the child's current status. A replacement with linking retained adopts the new parent's status. Preview consequences before applying relationship changes and test deeper chains; see [technical decisions](technical-decisions.md).
+Treat active status links as synchronization edges over the acyclic parent graph. Apply an explicit status change transactionally to the connected linked family, not through recursive frontend updates. Keep the policy isolated from the analyzer and UI so future changes are local. One-way inheritance and explicit child overrides are not competing defaults.
+
+| Relationship change | Status consequence |
+| --- | --- |
+| Enable linking | Child adopts the parent's status, including when existing statuses differ |
+| Disable or remove a link | Preserve the child's current status |
+| Add a second parent | Disable linking and preserve the child's current status |
+| Replace a parent while retaining linking | Adopt the new parent's status; do not propagate the old child's status into the new parent |
+
+Preview affected statuses before saving relationship changes. Test transitions, family effects, and deeper chains transactionally. For example, with `食べます` and `食べなかった` linked to `食べる`, setting `食べます` to Known makes all three Known; unlink `食べなかった` first to study it independently as Learning.
 
 Vocabulary totals count personal term identities, not occurrences or arbitrary parent families. Record explicit changes separately from synchronized effects and distinguish repeated transition events from distinct terms entering Known. See [statistics](statistics.md); lookup ranking never changes status.
 
 ## Activity and lookup history
 
-Reading position does not prove a range was read. Keep estimated/manual credits, unique coverage, explicit rereads, corrections, and active intervals distinct. For Japanese, preserve non-whitespace code-point counts as the primary volume metric; token-derived word counts are estimates and must not silently rewrite history after reanalysis.
+Keep reading position, estimated/manual credits, unique coverage, explicit rereads, corrections, and active intervals distinct. [Statistics](statistics.md) defines metric units and counting policy; analyzer changes must not rewrite history.
 
 Stable logical tracking fragments reference canonical source ranges, not DOM lines, token IDs, page numbers, or physical scroll coordinates. Fragment granularity is an implementation choice; it does not require persisting high-frequency viewport telemetry. Persist credited ranges and enough policy/version metadata to interpret them. Deduplicate overlapping first-read credits across retries, tabs, reloads, and manual completion. Explicit rereads are separate from first-read coverage.
 
-Tracking configuration is user-owned and backed up, with per-language pace and configurable enable/preset/visibility/idle/indicator settings. Changing it affects future evaluations only; historical credits keep their provenance and must not be reclassified or recalculated automatically. Unsaved exposure accumulation is not itself authoritative read coverage.
+Tracking configuration is user-owned and backed up; historical credits retain their provenance when it changes. Unsaved exposure accumulation is not authoritative read coverage. See [settings and history](statistics.md#user-facing-settings) for prospective-only evaluation rules.
 
-A `TranslationView` represents one successful user-requested display, not a click or a dictionary fetch. Use a logical display/event identifier to deduplicate delivery. Record the captured lexical identity when resolved, surface text, language, UTC time, and section/range context. A saved `Term` reference may be absent when the user has not added the entry to personal vocabulary; a durable dictionary-backed identity and history representation must still support ranking without forcing a Learning status.
+A `TranslationView` follows the [display qualification policy](statistics.md#what-counts-as-a-translation-view). Store its logical display/event identifier, captured lexical identity when resolved, surface text, language, UTC time, and section/range context. A saved `Term` reference may be absent; a durable dictionary-backed identity must support ranking without forcing vocabulary creation or Learning status.
 
 Keep unresolved displays separate. A later parent edit, reanalysis, or different interpretation of another occurrence must not silently reattribute an earlier event. Dictionary replacement/removal must leave history interpretable. The exact stable lookup identity and merge policy remains an implementation detail.
 
@@ -115,7 +124,7 @@ Future Anki export records will map stable lexical/export identities to Anki not
 
 ## Source ranges
 
-Represent ranges consistently as half-open intervals `[start, end)` in Unicode code points within an identified canonical section text revision. Convert explicitly to/from Go UTF-8 byte positions and DOM UTF-16 offsets. UI selection boundaries must respect grapheme clusters.
+Persist and exchange ranges consistently as half-open intervals `[start, end)` in Unicode code points within an identified canonical section text revision. Convert explicitly to/from Go UTF-8 byte positions and DOM UTF-16 offsets. UI selection boundaries must respect grapheme clusters.
 
 Range validity must be checked against the exact source text. An occurrence must not derive its permanent position from token sequence numbers or browser-generated markup.
 

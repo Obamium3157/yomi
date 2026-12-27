@@ -1,6 +1,6 @@
 # Open questions
 
-Only unresolved details belong here. Agreed defaults are recorded below to avoid accidentally reopening them.
+Only unresolved details belong in the question lists. Consult the linked specifications rather than reopening agreed defaults.
 
 ## Before vocabulary persistence and synchronization
 
@@ -55,36 +55,11 @@ The product discussion has happened; MVP metrics and lookup ranking are specifie
 - Which audio synchronization workflow should be implemented when audio becomes a priority?
 - How should the later AnkiConnect adapter reach the desktop Anki instance, and which decks/note types/field mappings and duplicate-update behavior should it support? Export priority and user confirmation are already agreed.
 
-## Settled decisions
+## Settled-decision references
 
-- One user, English UI/definitions, Unicode Markdown notes without arbitrary HTML.
-- Go 1.27 (`1.27.1` verified), `net/http`, REST/OpenAPI, React/TypeScript/Vite, PostgreSQL, `pgx`, `sqlc`, SQL migrations, Docker Compose.
-- Mantine with shared custom theming and reusable controls; custom range-aware/TBRL reader, no second competing UI kit.
-- Visual direction follows the user's supplied LingQ screenshot, while right-hand term editing follows Lute v3 functionality with explicit Save/Cancel and dirty-edit protection.
-- Quick-preview expansion does not duplicate translation views; lookup does not force vocabulary saving. Functional parent tags and real statuses are not prohibited by anti-template guidance.
+- [Requirements](requirements.md): MVP and exclusions.
+- [Technical decisions](technical-decisions.md): stack and deployment choices.
+- [Domain model](domain-model.md): lexical identity, status transitions, source coordinates, and manual-data authority.
+- [Reader](reader.md) and [frontend design](frontend-design.md): interactions and visual direction.
+- [Statistics](statistics.md): required metrics, counting defaults, history, reports, and future export.
 - Frontend Slop Guard is the recommended review skill, not an installed tool; optional Impeccable does not mandate adding a second instruction/tool stack.
-- Linux with a small Debian-based runtime; private-network access, local alias, and password/session authentication.
-- Kagome for Japanese; language-aware core without a custom-language creation UI in MVP.
-- Arbitrary sub-token/multi-token selection and notes across paragraphs within one section; no cross-section selection.
-- Continuous scrolling, desktop Chrome/Firefox, horizontal and TBRL reading in MVP. Mobile Safari/adaptation and RTL scripts are deferred.
-- New/Learning/Known/Ignored, one Learning stage, optional single-parent bidirectional linking as in Lute; multiple parents disable linking.
-- Enabling a status link adopts the parent's status; unlink/removal/second-parent disabling retains the current child status. Retained linking after replacement adopts the new parent's status. Preview consequences before saving.
-- Unresolved ambiguous occurrences remain New with an ambiguity indicator; term selection is contextual.
-- Dictionary senses do not automatically become separate personal terms; allow explicit separate entries and definition selection.
-- Automatic parent suggestions prefill forms and require confirmation. Manual corrections and scoped rejections survive reanalysis.
-- Unicode code-point offsets, half-open ranges, explicit UTF-8/UTF-16 conversion, and grapheme-safe UI boundaries.
-- Pasted text, TXT, and text-based EPUB import; immutable canonical section text in MVP.
-- Built-in furigana removal now; selective furigana display and imported-text editing later.
-- Local English JMdict-derived resource and user-installed Yomitan v3 term dictionaries; no separate JMdict license audit milestone.
-- Local datasets, external URL templates, and API sources belong in the architecture; local installation/lookup ships first.
-- Manual user-device backups and restore; reinstallable dictionary data can be optional in archives.
-- MVP statistics include reading volume/time, vocabulary state/changes, material progress, qualified translation-display history, and a count-ranked weekly report; Japanese volume primarily counts non-whitespace code points.
-- Known terms remain in lookup rankings, Ignored terms are hidden by default, and neither parent links nor homographs merge lookup counts. Reports never change learning statuses.
-- Backups include activity history and weekly-report state; completed-week reports use the user timezone and require no scheduler.
-- Automatic estimated read tracking combines eligible visibility time and sequential progression with source-range deduplication; provide manual prefix/section confirmation and corrections. Scrolling and completion never change word statuses.
-- Expose enable/disable, presets, per-language pace, Advanced visibility/idle controls, indicators, and reset. Configuration applies prospectively only; position saving is independent.
-- Initial idle timeout is five minutes, active time accrues in one active visible tab, and rereads are explicit. Do not automatically calibrate pace from the heuristic's own estimates.
-- Monday-through-Sunday reports, browser-initialized saved timezone, 20 rows per page, latest-lookup tie-breaking, and no automatic history deletion. Distinct days is informational, not a ranking weight.
-- One-time first-run account setup and an administrator password-recovery command inside the container.
-- AnkiConnect is deferred; frequent lookups receive export priority, with user confirmation and duplicate prevention.
-- Audio with eventual synchronization and an AI grammar assistant are deferred; prepare module boundaries without placeholder implementations.

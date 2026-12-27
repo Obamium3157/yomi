@@ -19,13 +19,9 @@ Provide a personal reading workspace for learning languages through imported tex
 
 ### Frontend direction
 
-- Follow the user's supplied LingQ reader screenshot: white workspace, compact header, prominent reading text, inline highlights, restrained decoration, and a right-hand dictionary/editor panel.
-- Use Mantine with a shared customized theme and reusable application components, not its default appearance or a generic dashboard template.
-- Make the term editor functionally close to Lute v3: lexical interpretation, reading, multiple parents with inline creation/navigation, status linking, four statuses, definitions, term/context notes, and explicit Save/Cancel.
-- Protect unsaved edits on word changes, parent navigation, and panel closure. Lookup must remain available without saving a personal term.
-- A quick definition preview may expand into the full panel without counting a second translation view for the same lookup.
-- Do not carry over Premium, coins, streaks, audio controls, AI mascots, numbered learning stages, or Page Mode from the screenshot. Existing MVP scope takes precedence.
-- Use anti-template guidance as a review checklist without suppressing functional parent tags, real statuses, or accessible controls. See [frontend design](frontend-design.md) for references and details.
+- Match the supplied LingQ reader screenshot visually and Lute v3's term editor functionally, using a shared customized Mantine theme.
+- Provide lookup without saving a term, explicit Save/Cancel, and protection for unsaved edits during navigation/closure.
+- Follow [frontend design](frontend-design.md) for panel fields, reference exclusions, and anti-template guidance; [reader behavior](reader.md) defines interactions and [statistics](statistics.md) defines preview/editor counting.
 
 ### Library and imports
 
@@ -47,10 +43,7 @@ Provide a personal reading workspace for learning languages through imported tex
 - Provide horizontal reading and TBRL (`vertical-rl`): characters flow top to bottom and columns advance right to left.
 - Preserve canonical punctuation, whitespace, and line breaks after import cleanup.
 - Offer font-size settings, section navigation, and saved position independent of layout.
-- Estimate read volume from eligible visibility time and sequential progress, with stable source fragments, no credit for skipped ranges, and no duplicate credit on revisits/reloads/layout changes.
-- Make tracking conveniently configurable: enable/disable, Conservative/Balanced/Fast presets, per-language reading pace, minimum visible portion, idle timeout, optional credited/pending indicators, and reset. Exact parameters belong under Advanced.
-- Keep manual Mark read up to here and Complete section actions available; add only missing coverage. Save position independently and never change term statuses from scrolling or read confirmation.
-- Label automatic volume as estimated. Apply setting changes only to future evaluation, without automatically recalculating history.
+- Provide configurable estimated reading tracking, manual confirmation, corrections, and independent position saving under the [statistics counting policy](statistics.md#automatic-reading-tracking). Reading actions never change term statuses.
 - Do not display furigana in MVP. Reading information may still be available in the dictionary panel.
 
 ### Terms, parents, and statuses
@@ -60,20 +53,12 @@ Provide a personal reading workspace for learning languages through imported tex
 - Let the user assign, replace, or remove one or more parents and create new parents inline.
 - Connect forms such as `食べたい` and `食べなかった` through `食べる`.
 - Preserve manual bindings, parent choices, and rejected suggestions across reanalysis.
-- Use New, Learning, Known, and Ignored. Learning has one stage initially.
-- Initially copy Lute's status-link behavior: optional bidirectional synchronization, enabled by default for a single parent and disabled for zero or multiple parents.
-- Keep difficult forms independent by disabling their status link; there is no independent status override while a form remains linked.
-- Keep the synchronization policy isolated so it can be revised later.
-- When enabling a status link, the child takes the parent's status; when disabling/removing the link or adding a second parent, retain the child's current status. Preview status consequences before saving relationship changes.
+- Use New, Learning, Known, and Ignored, with one Learning stage and optional Lute-like bidirectional single-parent status synchronization. [Learning state](domain-model.md#learning-state) defines eligibility, independent forms, and all relationship transitions; preview consequences before saving.
 
 ### Ambiguous terms
 
-- Separate surface text, lexical identity, candidate matches, and the term chosen for one occurrence.
-- Permit contextual selection among `変える`, `買える`, and `替える` for surface text `かえる`; `買える` may additionally connect to `買う`.
-- Apply the same mechanism to other languages and homographs.
-- Distinct senses are not automatically separate personal terms; allow the user to create a separate entry and select definitions when needed.
-- An unresolved occurrence displays New with a separate ambiguity indicator, not Known because one candidate is Known.
-- Resolving one occurrence does not globally resolve all equal strings. Automatic binding is allowed only when unambiguous and must not override a manual choice.
+- Resolve lexical identity per occurrence, not globally by surface string, across languages and homographs. Unresolved ambiguity must not inherit Known from a candidate.
+- Follow [Contextual disambiguation](domain-model.md#contextual-disambiguation) for automatic/manual binding and [term identity](domain-model.md#terms-are-not-tokens-or-dictionary-entries) for user-controlled sense separation.
 
 ### Dictionaries and notes
 
@@ -87,20 +72,9 @@ Provide a personal reading workspace for learning languages through imported tex
 
 ### Statistics and weekly lookup reports
 
-- Provide per-language statistics for Today, Last 7 days, Last 30 days, and All time.
-- Track reading volume by day and cumulatively, active reading time excluding idle periods, current Learning/Known/Ignored term counts, added terms, transitions into Known, and document/section completion.
-- For Japanese, use non-whitespace character count as the primary reading-volume metric; show word counts only as analyzer-dependent estimates. Distinguish rereading activity from unique text coverage.
-- Distinguish explicitly requested status changes from family-synchronized changes; avoid presenting synchronized forms as independent learning achievements.
-- Record actual user-requested translation displays in MVP, not just clicks, fetches, or dictionary preloads.
-- Show a weekly **Most looked-up terms** ranking sorted by translation-display count, not an inferred memory-difficulty score.
-- Show count, distinct lookup days, last lookup, current status, and accessible contexts. Include Known terms; hide Ignored terms by default. Do not automatically lower statuses.
-- Count concrete lexical terms separately; do not merge homographs, arbitrary parent links, or unresolved lookups. Initial ranking is per term, not per family.
-- Offer the previous calendar week's report on the first application visit after that week ends, using the user's timezone. Reports are also available on demand; no email or scheduler is required.
-- Separate external dictionary navigation from verified in-app translation displays.
-- Persist events idempotently and include activity history and report state in backups.
-- Use Monday-through-Sunday weeks and a saved browser-initialized timezone, 20 report rows per page, latest-lookup tie-breaking, and no automatic history expiry. Distinct days counts local lookup dates and does not change ranking.
-- Initially pause after five minutes idle and allow active-time accrual from only one active visible tab. Reading pace and visibility thresholds remain prototype-tuned settings, not claimed measures of comprehension.
-- See [statistics](statistics.md) for counting rules, examples, and acceptance scenarios.
+- Provide per-language reading volume/time, vocabulary state/changes, material progress, and qualified translation-display history.
+- Provide an on-demand and completed-week **Most looked-up terms** report ranked by actual display count, not inferred memory difficulty; reports never change statuses.
+- [Statistics](statistics.md) is authoritative for metric definitions, filters, settings/defaults, event identity, grouping, weekly delivery, persistence, examples, and acceptance scenarios. These details are required MVP behavior, not deferred scope.
 
 ### Backup and restore
 

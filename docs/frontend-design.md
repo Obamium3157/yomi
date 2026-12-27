@@ -76,15 +76,13 @@ The right panel should present the following functional order, using compact sec
 9. **Context:** source sentence/range with the selection identified, and a separate contextual Markdown note.
 10. **Save / Cancel:** explicit commit/discard of term-editor changes, including confirmed parent choices and contextual bindings.
 
-Dictionary lookup starts when the selection is opened; it does not require saving or adding the term to personal vocabulary. Merely opening the panel does not change learning status. Show local occurrence actions separately from global term/parent edits and preview family-wide status consequences.
-
-Protect dirty edits when selecting another word, closing the editor, or navigating to a parent: offer save/discard/cancel rather than silently losing changes or auto-saving an unconfirmed relationship. Lookup-view events are independent of editor saves; cancelling an edit does not erase the fact that a definition was viewed.
+Follow [reader behavior](reader.md#visual-shell-and-full-term-editor) for lookup without saving, explicit commit/discard, and dirty-edit protection. Visually distinguish local occurrence actions from global term/parent edits and preview family-wide status consequences under [Learning state](domain-model.md#learning-state).
 
 ## Quick lookup
 
 A small near-word definition preview, as in the screenshot, can provide the lightweight lookup entry point. Full editing stays in the right panel. The exact activation gesture remains to be tested; do not make an incidental hover or prefetch count as deliberate consultation.
 
-When a user expands the same lookup from preview into the full editor, preserve the logical lookup/display identity. One selected term shown first in the preview and then in the panel is **one** qualified translation view, not two. A different selected interpretation is counted separately under the [statistics policy](statistics.md).
+Preview-to-editor expansion preserves lookup/display identity under the [statistics policy](statistics.md#what-counts-as-a-translation-view); changing surfaces is not reopening the lookup.
 
 Position the preview without covering the selected text unnecessarily, stealing an in-progress selection, or rewriting canonical text. Test horizontal and TBRL layouts in Chrome and Firefox.
 
