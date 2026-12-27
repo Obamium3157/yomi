@@ -11,7 +11,7 @@ Read the relevant specifications before implementing a feature:
 - [Domain model](docs/domain-model.md): identities, relationships, and source ranges.
 - [Reader](docs/reader.md): selection, editing, and interaction rules.
 - [Statistics](docs/statistics.md): read-credit and translation-display counting policies.
-- [Frontend design](docs/frontend-design.md): authoritative visual direction and project-specific skill exceptions.
+- [Frontend design](docs/frontend-design.md): authoritative visual direction and frontend review criteria.
 - [Roadmap](docs/roadmap.md) and [open questions](docs/open-questions.md): delivery order and unresolved details.
 
 The user's current instructions and agreed scope take precedence over generic skill defaults. Do not silently settle product ambiguities affecting persisted data, status propagation, or statistics; identify the conflict and ask a focused question. For ordinary implementation details, use the simplest consistent choice and document material assumptions.
@@ -44,9 +44,9 @@ The user's current instructions and agreed scope take precedence over generic sk
 
 ## Frontend work
 
-Read [docs/frontend-design.md](docs/frontend-design.md) and the project-local [skills/frontend.md](skills/frontend.md) before UI implementation or review. Apply the design document's explicit exceptions to the skill's generic instructions.
+Read [docs/frontend-design.md](docs/frontend-design.md) and the project-local [skills/frontend.md](skills/frontend.md) before UI implementation or review. Yomi's requirements and visual direction take precedence over generic Anti-Slop advice; the local checklist is adapted to this project and does not require other skills.
 
-- Follow the design document for reference matching, shared theme, custom reader, desktop/TBRL scope, and exceptions to generic skill defaults. Keep explicit Save/Cancel and dirty-edit protection; verify non-happy-path and accessible states.
+- Follow the design document for reference matching, calm palette, minimal animation, shared theme, custom reader, and desktop/TBRL scope. Keep explicit Save/Cancel and dirty-edit protection; verify non-happy-path and accessible states.
 - Tool/skill references do not establish availability or authorize installation, asset generation, or delegation. Report unavailable checks honestly.
 
 ## Verification and completion

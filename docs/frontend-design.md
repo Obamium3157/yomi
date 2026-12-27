@@ -23,10 +23,11 @@ The guiding split is:
 - Anchor the full term editor on the right rather than opening a blocking modal for each word.
 - Use thin neutral boundaries, modest corner radii, and restrained shadows for actual floating surfaces.
 - Keep vocabulary highlights inline; do not put each token into a card, button, or outlined box that disturbs text flow or selection.
-- Use color for meaningful vocabulary state, selection, and actions rather than decorative emphasis.
+- Keep the palette calm: white and neutral surfaces with restrained accents for meaningful vocabulary state, selection, and actions. No minimum hue count or decorative color quota is required.
+- Keep animation minimal and limited to necessary interaction feedback. No decorative backgrounds, scroll reveals, animated counters, or animated text; respect reduced-motion preferences and preserve selection and reading-position stability.
 - Keep the surrounding UI horizontal when the text switches to TBRL.
 - Do not add Japanese motifs, illustrations, paper textures, or ornamental typography merely because Japanese is the first language. Yomi is multilingual.
-- Choose readable UI and Japanese text fonts deliberately. Test actual CJK glyphs and vertical text; generic font bans from a style skill do not override readability or the reference.
+- Choose readable UI and Japanese text fonts deliberately. Test actual CJK glyphs and vertical text; readability and the reference determine font choices, not generic font bans.
 
 Exact tokens, font families, highlight colors, panel dimensions, and breakpoints will be validated in the prototype. The screenshot's blue highlighting does not by itself define every status color. Preserve non-color ways to identify statuses and keyboard focus.
 
@@ -88,33 +89,22 @@ Position the preview without covering the selected text unnecessarily, stealing 
 
 ## Project-local frontend skill
 
-The user has added **Anti-Slop Frontend Mega-Skill**, named `anti-slop-frontend`, at [`../skills/frontend.md`](../skills/frontend.md). Read this local file before implementing or reviewing frontend work. It is the project's selected skill source, not the previously suggested Frontend Slop Guard repository. Its presence in the repository alone does not establish automatic discovery by an agent harness; explicitly read it when needed.
+The project-local **Anti-Slop Frontend for Yomi**, named `anti-slop-frontend`, is at [`../skills/frontend.md`](../skills/frontend.md). Read this file before implementing or reviewing frontend work; its presence alone does not establish automatic discovery by an agent harness. It is a standalone project checklist, not a dependency on other skills.
 
 Apply its functional correctness, security, accessibility, dependency verification, respect-for-existing-design, and rendered-verification guidance. Use its anti-template checks to catch meaningless badges, generic card grids, unnecessary effects, empty marketing copy, and nonfunctional controls. Parent tags, changing learning statuses, real reading progress, and dictionary-source controls are functional and must not be removed merely because they resemble a discouraged pattern.
 
-### Project-specific precedence and exceptions
+### Project-specific precedence
 
-The local skill contains broad greenfield/landing-page defaults that conflict with this project's explicit brief. Yomi already has an established design direction in this document and the reference image, even before frontend code exists. Treat that direction as a constraint to preserve, not permission for an aesthetic overhaul.
+Yomi's requirements, this design document, and the user's current instructions take precedence over generic Anti-Slop advice. The reference establishes a design direction even before frontend code exists; the absence of code is not permission for a redesign. Trend research and another design-system source are not prerequisites.
 
-- **Reference over trends:** use `images/visual-reference.png` as the visual target. Trend research may inform small improvements, not replace the reference or introduce a new visual identity.
-- **Quiet surfaces over mandatory backgrounds:** the white reading workspace, neutral surfaces, subtle dividers, and restrained state colors are intentional. Do not introduce mesh backgrounds, particles, grain, shaders, glows, or extra hues merely to satisfy generic skill rules.
-- **Purposeful interaction over mandatory motion:** no required scroll reveals, staggered entrances, animated counters, magnetic buttons, or animated text. Use motion only when it clarifies interaction, respect reduced-motion preferences, and never disrupt selection or reading-position stability.
-- **Mantine/Vite over framework-specific recipes:** retain the selected stack and shared theme. Do not introduce Next.js font APIs, Tailwind, shadcn, motion libraries, WebGPU, or another UI kit solely because the skill mentions them.
-- **Agreed desktop MVP over mandatory mobile delivery:** verify Chrome and Firefox at relevant desktop sizes, zoom levels, and both writing modes. Mobile layouts and Safari remain deferred. Intentional horizontal scrolling inside the TBRL reader is required, not an overflow bug; accidental page-level overflow still needs fixing.
-- **Explicit dependencies over automatic routing:** specialist skill names in the local file are references, not proof that those skills are installed or available. Do not claim to invoke missing skills, automatically install dependencies/hooks, delegate work, or generate imagery solely to satisfy that routing list.
-- **Evidence over unsupported claims:** verify real browser rendering and behavior when tools are available. Otherwise report exactly which checks could not be performed; do not claim a browser pass or a specialist verification that did not happen. Documentation-only edits do not constitute an implemented or browser-verified UI.
+Retain the selected React/Vite/Mantine stack. Do not add a competing UI kit, framework-specific font APIs, animation libraries, tools, or assets merely to follow generic design advice. Additional installations or delegation require authorization under [AGENTS.md](../AGENTS.md#scope-and-change-discipline).
 
-These exceptions preserve the user's brief and the skill's own priority of functional, secure, project-respecting work over aesthetic defaults. They do not waive security, accessibility, correct interactions, or honest verification. Editing or installing the skill itself is outside this document's scope.
-
-Previously considered resources, not additional required skill installations:
-
-- [Frontend Slop Guard repository](https://github.com/airtaxi/frontend-slop-guard) and [SKILL.md](https://github.com/airtaxi/frontend-slop-guard/blob/main/SKILL.md).
-- [Impeccable](https://github.com/pbakaus/impeccable), an optional broader design-review toolkit.
+Verify Chrome and Firefox at relevant desktop sizes and zoom in both writing modes. Mobile layouts and Safari remain deferred. Intentional horizontal scrolling inside the TBRL reader is required; accidental page-level overflow must still be fixed. Browser verification uses available tools, not a mandatory external integration. Report unavailable checks honestly; documentation-only edits are not a browser-verified UI.
 
 ## Review criteria
 
 - Compare the reader composition to the user's specific screenshot, not just to a library demo.
-- Read the project-local frontend skill with the precedence rules above; do not turn its generic aesthetic defaults into a redesign.
+- Read the project-local frontend checklist and preserve the agreed scope and visual direction.
 - Verify text prominence, header density, right-panel placement, and restrained decoration using real Japanese content.
 - Exercise all editor fields, parent navigation, explicit save/cancel, and dirty-edit protection.
 - Confirm quick-preview expansion does not duplicate lookup events or force vocabulary creation.

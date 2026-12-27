@@ -30,11 +30,11 @@ This document records accepted planning decisions. It does not claim that they h
 
 ## Frontend design direction
 
-The user's Image 1 in the conversation is the canonical visual reference: a white LingQ reader with compact header, constrained reading column, inline highlights, small definition preview, and a right-hand dictionary panel. The screenshot is not yet a repository asset. Preserve this composition, not Premium/coins/streak/audio/AI controls, numbered stages, or Page Mode.
+The canonical visual reference is [the repository screenshot](images/visual-reference.png). Preserve its reader composition, subject to the scope exclusions in [frontend design](frontend-design.md); do not rely on a conversation-only image reference.
 
 Visual rules and component choices are specified in [frontend design](frontend-design.md); editor interactions are specified in [reader behavior](reader.md).
 
-Frontend Slop Guard is recommended agent review guidance, not an installed dependency. Its anti-template rules are subordinate to the screenshot, functional parent tags/statuses, and accessibility. Impeccable is an optional broader alternative, not a required concurrent installation. Full links and behavior are in [frontend design](frontend-design.md).
+Use the project-local [frontend checklist](../skills/frontend.md), subordinate to Yomi's requirements and visual direction. The palette is calm and animation minimal; no other design or verification skills are required.
 
 ## Initial parent-status semantics: Lute compatibility
 
@@ -68,8 +68,6 @@ These are behavior references, not claims about their internal implementation:
 
 - [Lute parent terms](https://luteorg.github.io/lute-manual/usage/terms/parent-terms.html): multiple parents, existing-term suggestions, inline creation, and clickable parent tags.
 - [Mantine](https://mantine.dev/) and [Mantine UI](https://ui.mantine.dev/): selected component foundation and reusable compositions, not a replacement visual reference.
-- [Frontend Slop Guard skill](https://github.com/airtaxi/frontend-slop-guard/blob/main/SKILL.md): recommended checklist against generic AI UI patterns; not installed by documentation edits.
-- [Impeccable](https://github.com/pbakaus/impeccable): optional broader design review toolkit.
 - [Lute linked statuses](https://luteorg.github.io/lute-manual/usage/terms/link-parent-child-statuses.html): optional status linking for single-parent terms, disabled for multi-parent terms.
 - [Lute term model and repository](https://github.com/LuteOrg/lute-v3/blob/master/lute/term/model.py): lookup uses language and normalized written text. Multiple parents are not evidence of per-occurrence lexical disambiguation; Yomi models that explicitly.
 - [Lute language profiles](https://luteorg.github.io/lute-manual/usage/languages/defining-languages.html): predefined and user-defined languages.

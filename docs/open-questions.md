@@ -25,7 +25,7 @@ The product discussion has happened; MVP metrics and lookup ranking are specifie
 
 ## Before import and reader completion
 
-- Finalize theme tokens, CJK/UI fonts, status colors, and right-panel sizing against the supplied screenshot. It is the agreed visual reference, not an open choice of design direction; request the same image as a repository asset if needed.
+- Finalize theme tokens, CJK/UI fonts, status colors, and right-panel sizing against [the repository screenshot](images/visual-reference.png). The calm palette, minimal animation, and visual direction are agreed; exact tokens and dimensions still need prototype validation.
 - Specify the quick-preview activation/expansion gesture and dirty-edit save/discard/cancel interaction, including parent-navigation return behavior. Preserve one lookup identity across preview/editor surfaces.
 - Select supported desktop Chrome and Firefox versions for the acceptance matrix. Browser families are settled; mobile Safari is deferred.
 - Specify keyboard bindings and interaction details in horizontal and TBRL modes, including auto-scroll during selection.
@@ -62,4 +62,4 @@ The product discussion has happened; MVP metrics and lookup ranking are specifie
 - [Domain model](domain-model.md): lexical identity, status transitions, source coordinates, and manual-data authority.
 - [Reader](reader.md) and [frontend design](frontend-design.md): interactions and visual direction.
 - [Statistics](statistics.md): required metrics, counting defaults, history, reports, and future export.
-- Frontend Slop Guard is the recommended review skill, not an installed tool; optional Impeccable does not mandate adding a second instruction/tool stack.
+- [Project-local frontend checklist](../skills/frontend.md): implementation/review guidance subordinate to Yomi's requirements; no additional skills are required.
