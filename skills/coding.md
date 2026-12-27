@@ -1,6 +1,6 @@
 ---
 name: maintainable-code
-description: Use when implementing or reviewing Yomi code. Follow readable Go formatting, explicit ownership and error handling, minimal abstractions, named behavioral values, and behavior-focused tests. Apply the TypeScript guidance when frontend code exists without introducing tooling or infrastructure in advance.
+description: Use when implementing or reviewing Yomi code. Follow readable, idiomatic Go style, single-purpose functions, pure computation with explicit effect boundaries, justified impurity, minimal abstractions, and behavior-focused tests. Apply the TypeScript guidance when frontend code exists without introducing tooling or infrastructure in advance.
 ---
 
 # Maintainable Code for Yomi
@@ -12,7 +12,8 @@ Write direct, readable code for the current task. Every additional type, helper,
 - Follow [AGENTS.md](../AGENTS.md), the current task, and the relevant specifications. This skill complements them; it does not redefine product behavior or the selected stack.
 - Preserve existing user changes. Inspect the affected implementation before editing; do not turn a focused task into a repository-wide cleanup.
 - Use [technical decisions](../docs/technical-decisions.md#selected-implementation-choices) and [module boundaries](../docs/architecture.md#module-boundaries). Do not introduce a framework to express boundaries that ordinary packages and functions already express.
-- The formatting reference is the user's [Wakaru Go code](https://github.com/Obamium3157/wakaru/tree/3f3240d00dbfccc5fb05d4c763be39088715a5e9): expanded blocks, logical whitespace, keyed literals, and readable multiline calls. Its architecture and correctness are not templates to copy. Reading or fetching that repository is not required on each task.
+- The style requirements are defined here: expanded blocks, logical whitespace, keyed literals, readable multiline calls, domain-specific decomposition, named transformation steps, early returns, and sequential transport operations. No external reference project is required.
+- Adapt Clean Code principles to Go: clear intent, single responsibilities, cohesive packages, and explicit effects. Do not import class hierarchies, getters/setters, exception-oriented patterns, or arbitrary function-length, parameter-count, and assertion-count limits.
 - Examples below illustrate local choices, not mandatory application scaffolding. Adapt names and signatures to actual contracts.
 
 ## Go formatting
@@ -56,6 +57,7 @@ server := &http.Server{
 ## Names, packages, and functions
 
 - Use names that express the operation or domain concept: `FindTerm`, `ImportEPUB`, `Load`, not `ProcessData`, `HandleStuff`, or `BaseManager`.
+- Names must reveal effects: use operations such as `Load`, `Save`, and `Delete` honestly. A query or predicate must not unexpectedly save data, change learning status, or mutate its inputs. Keep queries and commands distinct where useful; a command may still return the object it created or updated.
 - Use conventional initialisms: `HTTP`, `URL`, `ID`, `JSON`. Avoid repeating the package name in exported identifiers.
 - Short names such as `ctx`, `err`, `r`, `w`, and `tx` are appropriate in a small, clear scope. Wider scopes need names that explain what a value represents.
 - Keep packages cohesive around an actual responsibility. Avoid catch-all `utils`, `common`, `helpers`, or `constants` packages.
@@ -63,12 +65,93 @@ server := &http.Server{
 - Keep functions focused, but do not split a cohesive algorithm into tiny forwarding helpers merely to shorten it. Extract meaningful operations, not arbitrary line ranges.
 - Keep related code together; neither one file per type nor a single giant file is a goal.
 - Comments explain contracts, reasons, constraints, and non-obvious behavior. Do not narrate assignments or attach boilerplate descriptions to every private function.
+- Prefer a clearer name or simpler code over a comment explaining an obscure implementation. Document exported contracts where needed, keep comments accurate, and remove obsolete commented-out code rather than preserving dead implementations.
+- Keep one source of truth for each business rule. Do not unify superficially similar code that has different responsibilities or reasons to change; a little duplication is better than a misleading abstraction.
+
+## Functions and control flow
+
+- Each function performs one discrete, cohesive task that its name can describe precisely. Do not combine independent computation, persistence, notification, and HTTP presentation responsibilities in one implementation.
+- Coordinating a coherent application operation is itself one task. Input checks, error handling, and cleanup of owned resources do not automatically constitute additional responsibilities.
+- Keep one level of abstraction within a function. An orchestrator should read as meaningful steps, not alternate between business policy, byte manipulation, SQL, and transport details. Extract operations with a real purpose, not arbitrary line ranges or every statement.
+- Where practical, place private implementation steps below their caller so the operation reads top-down. Preserve useful grouping of related methods rather than mechanically reordering files.
+- Prefer early returns for errors and invalid cases. Avoid an unnecessary `else` after a terminating branch, and keep the successful path minimally nested.
+- Keep complex computation out of conditions and `if` initializers when it obscures the operation. Ordinary short Go initializers remain appropriate. Use intermediate variables to explain meaning, not merely to rename an obvious expression.
+- Pass only the arguments an operation needs. Group genuinely related inputs into a meaningful domain type; do not introduce a parameter struct solely to hide a long signature. A leading `ctx` does not justify a parameter object.
+- Avoid boolean flags that switch between distinct operations, such as `Save(term, true)`. Prefer separate operations or a meaningful mode type when modes genuinely share one contract. Ordinary boolean domain data is not prohibited.
+
+## Purity and explicit effects
+
+### Pure computation by default
+
+- Prefer pure functions for calculations, transformations, validation, and business rules: results depend on explicit inputs, and execution does not change observable external state.
+- Do not hide database/file/network I/O, logging, clock reads, random generation, environment reads, or mutable global configuration inside computational helpers. Pass the required data, time, settings, or random values explicitly.
+- Do not mutate caller-owned maps, slice backing arrays, pointed-to objects, or receiver state in a function presented as pure. Passing a struct by value does not copy its referenced data. Make ownership and any intentional mutation explicit in the contract.
+- Local variables, a local `strings.Builder`, and mutation of newly allocated, unshared collections are compatible with purity. Returning an `error` is also compatible with purity. Preserve relevant nil/empty and ownership semantics in results.
+- Database reads are impure too: their results depend on external state. Hiding I/O, a clock, or mutations behind an interface or callback does not make the caller pure.
+
+### Pure core, effectful boundaries
+
+- Prefer loading inputs, computing a result in a pure core, and applying changes at an explicit boundary. Keep effectful operations single-purpose even when they cannot be pure.
+- Correctness takes precedence over moving all reads ahead of computation. Keep reads, locks, concurrency checks, and writes within the transaction required by the invariant; call pure decision logic inside that transaction where appropriate.
+- Do not add an effects framework, unnecessary interfaces, speculative layers, or expensive deep copies merely to claim formal purity. Explicitly owned mutable algorithms, streaming, and resource lifecycle operations may justify impurity.
+
+### Required impurity report
+
+For every new or substantially changed impure function, the completion report must include:
+
+1. **Implementation:** name the function and identify its external dependencies, effects, and caller-visible mutations.
+2. **Alternatives:** compare realistic ways to eliminate or isolate those effects, and their costs. If purity is genuinely impossible for the operation's contract, explain why and compare boundary designs instead.
+3. **Decision:** explain why the chosen design best preserves correctness, atomicity, ownership, performance, and maintainability as applicable.
+
+"Simpler," "idiomatic," or "needs a database" without a concrete comparison is not sufficient. Distinguish an inherently effectful contract from a pure alternative rejected for a documented cost. Several functions may share an entry only when all are named and the same reasoning applies. Keep durable, non-obvious constraints near the code as well; do not add repetitive impurity comments to every I/O call. If no such functions changed, state that briefly in the completion report.
+
+Example report:
+
+> **Implementation — `UpdateFamilyStatus`:** reads and updates PostgreSQL rows in one transaction. **Alternatives:** compute changes from a snapshot outside the transaction, or load a protected state inside the transaction and call a pure planner there. **Decision:** use the second design to isolate status rules without introducing stale-snapshot races or losing atomic writes. The outer function remains impure as the transaction owner.
+
+### Complete function example
+
+This standalone example illustrates one pure validation/parsing task, early returns, meaningful error context, and readable control flow. It is not a complete URL security policy or a proposed application contract; real URL consumers need their own boundary checks.
+
+```go
+func parseHTTPURL(raw string) (*url.URL, error) {
+	if raw == "" {
+		return nil, errors.New("URL is required")
+	}
+
+	parsed, err := url.Parse(raw)
+	if err != nil {
+		return nil, fmt.Errorf("parse HTTP URL: %w", err)
+	}
+
+	if parsed.Scheme != "http" && parsed.Scheme != "https" {
+		return nil, errors.New("URL scheme must be HTTP or HTTPS")
+	}
+
+	if parsed.Hostname() == "" {
+		return nil, errors.New("URL host is required")
+	}
+
+	return parsed, nil
+}
+```
+
+The function uses `errors`, `fmt`, and `net/url`. It performs no network access and mutates no caller-owned data. Its parsing error remains an internal cause, not an automatically safe client message or log entry.
+
+## Idiomatic Go contracts
+
+- Use short, meaningful receiver names consistently for a type, not `this` or `self`.
+- Choose pointer or value receivers according to mutation, identity, copy cost, and method-set requirements. Avoid inconsistent receiver choices without a reason. Never copy a value containing a mutex or other state that must not be copied after use.
+- Make the zero value useful where practical. Add a constructor to establish required dependencies or invariants, not automatically for every struct.
+- Prefer returning concrete types unless a real API contract requires an interface. Accept a small existing interface when the consumer genuinely needs that behavior.
+- Distinguish nil from empty slices/maps when absence, JSON representation, or mutation behavior matters. Do not allocate empty collections mechanically or normalize away a meaningful distinction.
+- Pass dependencies explicitly. Do not hide mutable application dependencies in package globals or `init()` functions; initialize them at the owning boundary.
 
 ## Behavioral values and configuration
 
 Minimize magic values, not all literals. Give a value a name when the name explains a policy, constraint, unit, protocol meaning, or domain concept.
 
-- Name timeouts, limits, buffer sizes, retry intervals, thresholds, and defaults rather than burying them in control flow or constructors.
+- Name timeouts, limits, buffer sizes, retry intervals, thresholds, and defaults when they express policy, a contract, or a non-obvious constraint. A local implementation detail, such as a small temporary slice's initial capacity, may stay inline when naming it adds no meaning.
 - Use existing library constants, such as `http.StatusOK` and `http.MethodGet`, instead of numeric or string equivalents. Do not duplicate them locally.
 - Use typed configuration when an operator or user actually needs to change the value. Do not create an environment variable for every constant.
 - Keep a constant in the narrowest sensible scope near the behavior that owns it. Do not collect unrelated values into a central constants file.
@@ -193,6 +276,8 @@ if err != nil {
 ## Tests and verification
 
 - Test observable behavior and invariants, not private function structure or incidental call order.
+- Treat tests as maintained code: use readable scenarios, isolated fixtures, clear assertions, and the same meaningful naming and decomposition as production code. Do not impose one assertion per test; assert the coherent behavior under test.
+- For pure helpers, test representative results and error cases, and verify that caller-owned input remains unchanged where aliasing or accidental mutation is a risk. Include nested maps, slices, or pointers when shallow-copy mistakes are plausible; repeatability alone does not establish purity.
 - Add a regression test for a bug when feasible. Do not weaken assertions, suppress errors, or delete coverage to make a check pass.
 - Cover relevant invalid input, boundaries, cancellation, failure cleanup, retries, and concurrent/stale updates. Not every function needs every test category.
 - Use table-driven tests for genuinely related cases, descriptive subtest names, `t.Helper` for test helpers, and `t.Cleanup` for owned resources where suitable.
@@ -232,3 +317,8 @@ Before presenting the work, check:
 6. Does every new interface, helper, export, package, dependency, and setting solve a present problem?
 7. Are generated code, contracts, documentation, and verification commands consistent with the implementation?
 8. Does the completion report distinguish verified behavior from assumptions, limitations, and unavailable checks?
+9. Does each function perform one discrete task at a consistent abstraction level, without artificial fragmentation or unnecessary nesting?
+10. Is computational logic pure where practical, with explicit inputs and no hidden effects or mutation of caller-owned data? Are transaction and ownership guarantees preserved?
+11. Does the completion report identify every new or substantially changed impure function and compare implementation, realistic alternatives, and the reason for the decision?
+12. Do names, receivers, signatures, zero values, and nil/empty contracts look natural in Go? Are queries and predicates free of unexpected mutations?
+13. Are business rules defined once, comments focused on contracts and reasons, dead code removed, and tests checking relevant non-mutation guarantees?

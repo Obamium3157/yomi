@@ -2,7 +2,7 @@
 
 ## Read before changing code
 
-Yomi is a personal, Japanese-first, multilingual reading application. The repository currently contains a Go module, specifications, a visual reference, and a frontend skill; application code and build infrastructure are not yet implemented. Do not describe planned features as working functionality.
+Yomi is a personal, Japanese-first, multilingual reading application. The repository currently contains a Go module, specifications, a visual reference, and coding/frontend skills; application code and build infrastructure are not yet implemented. Do not describe planned features as working functionality.
 
 Read the relevant specifications before implementing a feature:
 
@@ -28,6 +28,7 @@ The user's current instructions and agreed scope take precedence over generic sk
 
 ## Implementation conventions
 
+- Read the project-local [coding skill](skills/coding.md) before implementing or reviewing code. Follow its single-purpose function, purity, explicit-effect, and idiomatic Go requirements, including the implementation → alternatives → decision report for every new or substantially changed impure function.
 - Follow the stack in [technical decisions](docs/technical-decisions.md#selected-implementation-choices) and module boundaries in [architecture](docs/architecture.md#module-boundaries). Preserve the Go module name `yomi`; avoid interfaces or layers without a concrete purpose.
 - Propagate request contexts and cancellation through backend I/O. Handle and wrap errors with useful internal context; return safe, actionable client errors without leaking SQL, secrets, or stack traces.
 - Use parameterized SQL, explicit migration files, and transactions for family-status changes and other multi-record invariants. Test migrations against a disposable database, never personal data.
