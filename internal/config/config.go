@@ -28,54 +28,95 @@ func Parse(env map[string]string) (Config, error) {
 		DatabaseTimeout: 3 * time.Second,
 		ShutdownTimeout: 10 * time.Second,
 	}
+
 	if value, ok := env["HTTP_ADDR"]; ok {
 		cfg.HTTPAddr = value
 	}
-	host, port, err := net.SplitHostPort(cfg.HTTPAddr)
-	if err != nil {
-		return Config{}, errors.New("HTTP_ADDR must be a host:port address (default :8080)")
+	if err := validateHTTPAddr(cfg.HTTPAddr); err != nil {
+		return Config{}, err
 	}
-	if host != "" && net.ParseIP(host) == nil && host != "localhost" {
-		return Config{}, errors.New("HTTP_ADDR host must be an IP address or localhost")
-	}
-	number, err := strconv.Atoi(port)
-	if err != nil || number < 1 || number > 65535 {
-		return Config{}, errors.New("HTTP_ADDR port must be between 1 and 65535")
+	if err := validateDatabaseURL(cfg.DatabaseURL); err != nil {
+		return Config{}, err
 	}
 
-	u, err := url.Parse(cfg.DatabaseURL)
-	if err != nil || (u.Scheme != "postgres" && u.Scheme != "postgresql") || u.Hostname() == "" || u.Path == "" || u.Path == "/" || u.Fragment != "" {
-		return Config{}, errors.New("DATABASE_URL must be a postgres:// or postgresql:// URL with a host and database name")
-	}
 	if value, ok := env["LOG_LEVEL"]; ok {
-		switch value {
-		case "debug":
-			cfg.LogLevel = slog.LevelDebug
-		case "info":
-			cfg.LogLevel = slog.LevelInfo
-		case "warn":
-			cfg.LogLevel = slog.LevelWarn
-		case "error":
-			cfg.LogLevel = slog.LevelError
-		default:
-			return Config{}, errors.New("LOG_LEVEL must be debug, info, warn, or error")
+		level, err := parseLogLevel(value)
+		if err != nil {
+			return Config{}, err
 		}
+		cfg.LogLevel = level
 	}
 
-	for key, target := range map[string]*time.Duration{
-		"DATABASE_TIMEOUT": &cfg.DatabaseTimeout,
-		"SHUTDOWN_TIMEOUT": &cfg.ShutdownTimeout,
-	} {
-		value, ok := env[key]
-		if !ok {
-			continue
-		}
-		duration, err := time.ParseDuration(value)
-		if err != nil || duration <= 0 || duration > time.Minute {
-			return Config{}, fmt.Errorf("%s must be a positive Go duration no greater than 1m (for example 3s)", key)
-		}
-		*target = duration
+	if err := overrideTimeout(env, "DATABASE_TIMEOUT", &cfg.DatabaseTimeout); err != nil {
+		return Config{}, err
+	}
+	if err := overrideTimeout(env, "SHUTDOWN_TIMEOUT", &cfg.ShutdownTimeout); err != nil {
+		return Config{}, err
 	}
 
 	return cfg, nil
+}
+
+func validateHTTPAddr(addr string) error {
+	host, port, err := net.SplitHostPort(addr)
+	if err != nil {
+		return errors.New("HTTP_ADDR must be a host:port address (default :8080)")
+	}
+	if host != "" && host != "localhost" && net.ParseIP(host) == nil {
+		return errors.New("HTTP_ADDR host must be an IP address or localhost")
+	}
+
+	number, err := strconv.Atoi(port)
+	if err != nil || number < 1 || number > 65535 {
+		return errors.New("HTTP_ADDR port must be between 1 and 65535")
+	}
+	return nil
+}
+
+func validateDatabaseURL(raw string) error {
+	invalid := errors.New("DATABASE_URL must be a postgres:// or postgresql:// URL with a host and database name")
+
+	u, err := url.Parse(raw)
+	if err != nil {
+		// The parse error is dropped on purpose: it may contain credentials.
+		return invalid
+	}
+
+	validScheme := u.Scheme == "postgres" || u.Scheme == "postgresql"
+	hasDatabase := u.Path != "" && u.Path != "/"
+	if !validScheme || u.Hostname() == "" || !hasDatabase || u.Fragment != "" {
+		return invalid
+	}
+	return nil
+}
+
+func parseLogLevel(value string) (slog.Level, error) {
+	switch value {
+	case "debug":
+		return slog.LevelDebug, nil
+	case "info":
+		return slog.LevelInfo, nil
+	case "warn":
+		return slog.LevelWarn, nil
+	case "error":
+		return slog.LevelError, nil
+	default:
+		return 0, errors.New("LOG_LEVEL must be debug, info, warn, or error")
+	}
+}
+
+// overrideTimeout replaces target only when key is present in env.
+func overrideTimeout(env map[string]string, key string, target *time.Duration) error {
+	value, ok := env[key]
+	if !ok {
+		return nil
+	}
+
+	duration, err := time.ParseDuration(value)
+	if err != nil || duration <= 0 || duration > time.Minute {
+		return fmt.Errorf("%s must be a positive Go duration no greater than 1m (for example 3s)", key)
+	}
+
+	*target = duration
+	return nil
 }
