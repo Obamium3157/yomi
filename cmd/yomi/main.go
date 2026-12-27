@@ -13,40 +13,65 @@ import (
 	"yomi/internal/database"
 )
 
+const migrationTimeout = time.Minute
+
 func main() {
 	os.Exit(run())
 }
 
+// run loads the configuration, dispatches the command and returns the exit code.
 func run() int {
-	logger := slog.New(slog.NewJSONHandler(os.Stdout, nil))
+	logger := newLogger(slog.LevelInfo)
+
 	cfg, err := config.Load()
 	if err != nil {
 		logger.Error("invalid configuration", "error", err.Error())
 		return 1
 	}
-	logger = slog.New(slog.NewJSONHandler(os.Stdout, &slog.HandlerOptions{Level: cfg.LogLevel}))
+	logger = newLogger(cfg.LogLevel)
+
 	ctx, stop := signal.NotifyContext(context.Background(), os.Interrupt, syscall.SIGTERM)
 	defer stop()
 
 	args := os.Args[1:]
-	if len(args) == 2 && args[0] == "migrate" && (args[1] == "up" || args[1] == "down") {
-		migrationCtx, cancel := context.WithTimeout(ctx, time.Minute)
-		defer cancel()
-		if err := database.Migrate(migrationCtx, cfg.DatabaseURL, args[1]); err != nil {
-			logger.Error("migration failed; check database connectivity, privileges, and migration compatibility (driver details withheld)")
-			return 1
-		}
-		logger.Info("migrations completed", "direction", args[1])
-		return 0
-	}
-	if len(args) != 0 {
+	switch {
+	case len(args) == 0:
+		return runServer(ctx, cfg, logger)
+	case isMigrateCommand(args):
+		return runMigration(ctx, cfg.DatabaseURL, args[1], logger)
+	default:
 		logger.Error("usage: yomi [migrate up|down]")
 		return 1
 	}
+}
+
+func newLogger(level slog.Level) *slog.Logger {
+	return slog.New(slog.NewJSONHandler(os.Stdout, &slog.HandlerOptions{Level: level}))
+}
+
+func isMigrateCommand(args []string) bool {
+	return len(args) == 2 && args[0] == "migrate" && (args[1] == "up" || args[1] == "down")
+}
+
+func runMigration(ctx context.Context, databaseURL, direction string, logger *slog.Logger) int {
+	ctx, cancel := context.WithTimeout(ctx, migrationTimeout)
+	defer cancel()
+
+	if err := database.Migrate(ctx, databaseURL, direction); err != nil {
+		logger.Error("migration failed; check database connectivity, privileges, and migration compatibility (driver details withheld)")
+		return 1
+	}
+
+	logger.Info("migrations completed", "direction", direction)
+	return 0
+}
+
+func runServer(ctx context.Context, cfg config.Config, logger *slog.Logger) int {
 	if err := app.Run(ctx, cfg, logger); err != nil {
 		logger.Error("backend stopped with an error; review preceding diagnostics (driver details withheld)")
 		return 1
 	}
+
 	logger.Info("backend stopped")
 	return 0
 }
