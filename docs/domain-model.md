@@ -142,6 +142,8 @@ Vocabulary totals count personal term identities, not occurrences or arbitrary p
 
 Keep reading position, estimated/manual credits, unique coverage, explicit rereads, corrections, and active intervals distinct. [Statistics](statistics.md) defines metric units and counting policy; analyzer changes must not rewrite history.
 
+Section/document completion is derived from coverage under [Coverage and completion](statistics.md#coverage-and-completion), not an independent editable flag. Any stored reading/completion state is a projection; persist the completion/invalidation history and transactional updates required there rather than defining another transition or period-counting policy in this model.
+
 Stable logical tracking fragments reference canonical source ranges, not DOM lines, token IDs, page numbers, or physical scroll coordinates. Fragment granularity is an implementation choice; it does not require persisting high-frequency viewport telemetry. Persist credited ranges and enough policy/version metadata to interpret them. Deduplicate overlapping first-read credits across retries, tabs, reloads, and manual completion. Explicit rereads are separate from first-read coverage.
 
 Tracking configuration is user-owned and backed up; historical credits retain their provenance when it changes. Unsaved exposure accumulation is not authoritative read coverage. See [settings and history](statistics.md#user-facing-settings) for prospective-only evaluation rules.

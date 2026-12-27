@@ -76,6 +76,37 @@ In [a 2022 team explanation](https://forum.lingq.com/t/updates-to-lingq-5/6285/7
 
 The [November 2026 Scroll Mode guide](https://forum.lingq.com/t/scroll-mode-in-the-reader/2622812) documents continuous text and deferred handling of blue-word statuses. It does not disclose an equivalent per-fragment reading-volume algorithm. Do not confuse vocabulary status handling with volume tracking or claim Yomi's visibility/progression heuristic is a verified copy of current LingQ behavior.
 
+## Coverage and completion
+
+Current completion is derived from effective first-read source coverage, not an independently editable flag or the saved reading position. A persisted completion field may be maintained as a projection, but it must obey this policy.
+
+Use the reading-volume units and exclusions defined in [MVP dashboard](#mvp-dashboard) to determine the text requiring coverage; do not introduce a separate completion denominator. Evaluate the union of valid credited ranges after corrections, not summed overlapping credits or a rounded display percentage. A section is complete only when **every counted source position is covered**: a displayed rounded 100% is not sufficient.
+
+Estimated automatic credits and explicit manual credits both contribute to coverage while retaining their provenance. Completion means complete under the tracking policy, not proof of comprehension or manual confirmation of every fragment.
+
+| Change                                                          | Completion result                                                                              |
+|-----------------------------------------------------------------|------------------------------------------------------------------------------------------------|
+| A non-empty section reaches exact full coverage                 | Automatically complete the section                                                             |
+| Complete section                                                | Credit its missing coverage under the manual-control policy; derive completion from the result |
+| Mark read up to here covers the whole section                   | Derive the same completion result                                                              |
+| A credit correction leaves a counted gap in a completed section | Revoke that section's completion                                                               |
+| All counted sections are complete                               | Complete the document                                                                          |
+| A counted section of a completed document becomes incomplete    | Revoke the document's completion                                                               |
+
+Sections with no counted text require no reading and do not block document completion; they generate no separate completion achievement. Reject imports whose entire document has no counted text, rather than completing an empty document by default.
+
+Navigating to the end does not grant coverage, and returning to an earlier position does not revoke it. Explicit rereads track additional activity separately without clearing first-read coverage or generating another first-completion event for an already complete material. Archiving/unarchiving is orthogonal under the [lifecycle policy](domain-model.md#archiving-and-deletion-policy). Vocabulary statuses are unaffected. Heuristic-setting changes do not reevaluate historical credits and therefore cannot change completion by themselves.
+
+### Completion history and period statistics
+
+- Record a timestamped completion event only on an actual incomplete-to-complete transition, for each affected non-empty section/document. Preserve its relationship to the originating coverage operation and credit provenance.
+- When a correction removes completion, retain the original event and record an invalidation linked to it; do not erase history. A later real incomplete-to-complete transition creates a new event at that time, not a reinstatement of the old timestamp.
+- Repeating completion on an already complete section or retrying the same operation produces neither duplicate volume nor another completion event.
+- Update coverage, derived section/document completion, and corresponding completion/invalidation records atomically. Failed operations leave them unchanged; retries are idempotent.
+- **Completed in a period** counts distinct material identities with a non-invalidated completion event timestamp in that period. Count sections and documents separately; multiple events for one identity do not inflate its count within a period. Current completed totals are derived current states, not lifetime event totals.
+- Explicit correction may revise an earlier period's completion count by invalidating its event. This is intentional user correction, not the prohibited automatic historical recalculation on configuration changes. Preserve the audit trail and use the normal reporting timezone boundaries.
+- Include completion/invalidation history in backup/restore. Rebuilding projections must reproduce the same current states and period counts without emitting fresh completion events.
+
 ## What counts as a translation view
 
 A view is one user-requested display of a concrete term's translation/definition in the reader panel.
@@ -86,7 +117,7 @@ A view is one user-requested display of a concrete term's translation/definition
 | Close the panel and deliberately reopen the definition later                     | One additional view                                        |
 | Rerender, retry event delivery, refetch, or restore the same open panel          | No additional view                                         |
 | Switch dictionary sources for the same term during the same panel opening        | No additional view                                         |
-| Expand the same quick definition preview into the full right-hand editor | No additional view |
+| Expand the same quick definition preview into the full right-hand editor         | No additional view                                         |
 | Prefetch data or display a loading/error state                                   | None                                                       |
 | Open a panel that shows only readings, notes, or candidates without a definition | None                                                       |
 | Open an external dictionary website                                              | Separate navigation event, not a verified translation view |
@@ -146,7 +177,7 @@ AnkiConnect runs on the machine with Anki, which may not be the Linux Docker hos
 
 ## Persistence, recovery, and acceptance
 
-Reading activity and credit provenance, heuristic settings, qualified views, external navigation events if collected, status-change provenance, timezone preference, and weekly-report presentation state are personal data. Retain history without automatic expiry and include it in normal backup/restore. Reports can be computed projections; materialized aggregates must be rebuildable without losing source history. Explicit corrections are not permission to silently reclassify estimated credits as confirmed reading.
+Reading activity and credit provenance, completion/invalidation history, heuristic settings, qualified views, external navigation events if collected, status-change provenance, timezone preference, and weekly-report presentation state are personal data. Retain history without automatic expiry and include it in normal backup/restore. Reports can be computed projections; materialized aggregates must be rebuildable without losing source history. Explicit corrections are not permission to silently reclassify estimated credits as confirmed reading.
 
 Document and personal-term lifecycle effects on current vocabulary totals, historical events, contexts, report links, and recovery follow the [archiving and deletion policy](domain-model.md#archiving-and-deletion-policy), including its acceptance coverage; do not define a separate trash/deletion/archive-counting policy here.
 
@@ -169,3 +200,7 @@ Acceptance scenarios:
 15. Presets, advanced controls, indicators, tracking disable, and reset work without retroactively recalculating history.
 16. Distinct days counts local dates rather than views; ties use latest lookup, and weekly reports use Monday-through-Sunday boundaries.
 17. A preview expanded into the full editor yields one view for that lookup; cancelling draft changes does not erase the display event or create a personal term.
+18. Reach exact full coverage through automatic/manual credits and verify section completion; a rounded 100% with an actual gap remains incomplete. Repeated confirmation/retries create no duplicate credits or completion events.
+19. Complete all counted sections and verify document completion. Correct coverage to reopen one section and the document, preserving linked invalidation history and adjusting period counts; re-complete without inflating distinct-material counts.
+20. Verify position changes, backtracking, explicit rereading, archive/unarchive, and heuristic-setting changes do not independently alter first-read completion or learning statuses.
+21. Empty sections neither block completion nor create achievements; reject a wholly empty document. Cover rollback, backup/restore, and projection rebuilding without new completion events.
