@@ -1,6 +1,6 @@
 # Architecture
 
-Status: design specification. The [backend runtime and development environment](backend-development.md) are implemented; the product modules and frontend below remain planned.
+Status: design specification. The [backend runtime](backend-development.md) and [account/security and internal language-profile API](account-security.md) are implemented; the remaining product modules and frontend below remain planned.
 
 ## Architectural direction
 
@@ -27,7 +27,7 @@ Go application
           +-- Persistent file storage, when needed
 ```
 
-The planned Go application serves the compiled React/TypeScript frontend and a same-origin REST API documented with OpenAPI. Vite will serve the frontend during development; Mantine supplies themed application controls and layout. Docker Compose currently runs the Go health API and PostgreSQL, using a small Debian-based application runtime image. Frontend serving and product API operations are not implemented yet.
+The planned Go application serves the compiled React/TypeScript frontend and a same-origin REST API documented with OpenAPI. Vite will serve the frontend during development; Mantine supplies themed application controls and layout. Docker Compose currently runs the Go health/account API and PostgreSQL, using a small Debian-based application runtime image. Frontend serving and reading-product operations are not implemented yet.
 
 ## Frontend composition
 
@@ -116,6 +116,8 @@ Persistent data must survive container replacement. Manual backup creates a cons
 ## Account and statistics
 
 Use a single persistent account with password login and server-side sessions. Provision it through a one-time first-run setup, then close account creation. Password recovery uses an administrator command inside the container, not public registration/reset flows. Store a password hash using an established password-hashing implementation, never plaintext. Protect state-changing endpoints against CSRF, limit login attempts, and use appropriate session-cookie settings. Design safe bootstrap access and the exact recovery interface during implementation.
+
+Implemented details: [account setup and recovery](account-security.md) documents token-gated bootstrap, bcrypt, persisted revocable sessions, exact-origin/session-bound CSRF checks, the shared login budget, timezone preferences, and the stdin-only administrator command. No registration or role model is exposed.
 
 Personal vocabulary, preferences, reading activity, lookup history, and statistics belong to this identity. This is not authorization for multi-user registration. The MVP dashboard and counting policies are specified in [statistics](statistics.md).
 

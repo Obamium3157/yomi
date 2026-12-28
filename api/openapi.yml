@@ -1,8 +1,12 @@
 openapi: 3.0.3
 info:
-  title: Yomi infrastructure API
-  version: 0.1.0
-  description: Runtime health only. No account or product endpoints are implemented.
+  title: Yomi API
+  version: 0.2.0
+  description: >-
+    Same-origin single-account API and public runtime health. Mutations require
+    an exact PUBLIC_ORIGIN Origin header. Cookie-authenticated mutations also
+    require X-CSRF-Token from login or GET /api/session. No CORS access is enabled.
+    API bodies are limited to 4096 bytes; responses use Cache-Control no-store.
 paths:
   /health/live:
     get:
@@ -38,8 +42,283 @@ paths:
           description: Ready
         '503':
           description: Database unavailable
+  /api/setup:
+    get:
+      operationId: getSetupStatus
+      summary: Report whether the sole account still needs provisioning
+      responses:
+        '200':
+          description: Setup status (a configured token is still required to provision)
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/SetupStatus'
+        default:
+          $ref: '#/components/responses/AccountError'
+    post:
+      operationId: setupAccount
+      summary: Provision the sole account; creation is permanently closed afterward
+      parameters:
+        - $ref: '#/components/parameters/Origin'
+        - name: X-Setup-Token
+          in: header
+          required: true
+          schema:
+            type: string
+          description: Operator-supplied SETUP_TOKEN; empty configuration disables setup
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              $ref: '#/components/schemas/SetupInput'
+      responses:
+        '201':
+          description: Account created; log in separately to establish a session
+        '400':
+          $ref: '#/components/responses/AccountError'
+        '403':
+          $ref: '#/components/responses/AccountError'
+        '409':
+          description: Account already exists (setup_closed)
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/APIError'
+        '429':
+          $ref: '#/components/responses/RateLimited'
+        default:
+          $ref: '#/components/responses/AccountError'
+  /api/login:
+    post:
+      operationId: login
+      summary: Verify credentials and create a 30-day server-side session
+      parameters:
+        - $ref: '#/components/parameters/Origin'
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              $ref: '#/components/schemas/Credentials'
+      responses:
+        '200':
+          description: >-
+            Authenticated. Set-Cookie sets yomi_session, Path=/, HttpOnly,
+            SameSite=Strict, Max-Age=2592000; Secure for HTTPS PUBLIC_ORIGIN.
+            Session expiration is absolute, not sliding. The raw token is never
+            returned in JSON or persisted; keep the CSRF token in memory.
+          headers:
+            Set-Cookie:
+              schema:
+                type: string
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/Session'
+        '401':
+          $ref: '#/components/responses/AccountError'
+        '429':
+          $ref: '#/components/responses/RateLimited'
+        default:
+          $ref: '#/components/responses/AccountError'
+  /api/session:
+    get:
+      operationId: getSession
+      summary: Validate the current session and retrieve the account and CSRF token
+      security:
+        - SessionCookie: []
+      responses:
+        '200':
+          description: Current authenticated account and session-bound CSRF token
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/Session'
+        '401':
+          $ref: '#/components/responses/AccountError'
+        default:
+          $ref: '#/components/responses/AccountError'
+  /api/logout:
+    post:
+      operationId: logout
+      summary: Revoke the current session server-side and expire its cookie
+      security:
+        - SessionCookie: []
+      parameters:
+        - $ref: '#/components/parameters/Origin'
+        - $ref: '#/components/parameters/CSRFToken'
+      responses:
+        '204':
+          description: Revoked; Set-Cookie expires yomi_session with the same scope
+          headers:
+            Set-Cookie:
+              schema:
+                type: string
+        '401':
+          $ref: '#/components/responses/AccountError'
+        '403':
+          $ref: '#/components/responses/AccountError'
+        default:
+          $ref: '#/components/responses/AccountError'
+  /api/preferences:
+    get:
+      operationId: getPreferences
+      summary: Read persisted account preferences
+      security:
+        - SessionCookie: []
+      responses:
+        '200':
+          description: Persisted preferences
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/Preferences'
+        default:
+          $ref: '#/components/responses/AccountError'
+    put:
+      operationId: savePreferences
+      summary: Save the explicit timezone preference; never follow browser changes silently
+      security:
+        - SessionCookie: []
+      parameters:
+        - $ref: '#/components/parameters/Origin'
+        - $ref: '#/components/parameters/CSRFToken'
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              $ref: '#/components/schemas/Preferences'
+      responses:
+        '200':
+          description: Saved preferences
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/Preferences'
+        default:
+          $ref: '#/components/responses/AccountError'
+  /api/languages:
+    get:
+      operationId: listLanguages
+      summary: List persisted internal profiles; no custom-language management
+      security:
+        - SessionCookie: []
+      responses:
+        '200':
+          description: Profiles ordered by name and identity; initially Japanese only
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/Languages'
+        default:
+          $ref: '#/components/responses/AccountError'
 components:
+  securitySchemes:
+    SessionCookie:
+      type: apiKey
+      in: cookie
+      name: yomi_session
+  parameters:
+    Origin:
+      name: Origin
+      in: header
+      required: true
+      schema:
+        type: string
+      description: Exact configured PUBLIC_ORIGIN, including scheme and port
+    CSRFToken:
+      name: X-CSRF-Token
+      in: header
+      required: true
+      schema:
+        type: string
+      description: Session-bound token returned by login or GET /api/session
   schemas:
+    SetupStatus:
+      type: object
+      additionalProperties: false
+      required: [setup_required]
+      properties:
+        setup_required:
+          type: boolean
+    Credentials:
+      type: object
+      additionalProperties: false
+      required: [login, password]
+      properties:
+        login:
+          type: string
+          description: Exact, case-sensitive login
+        password:
+          type: string
+          format: password
+    SetupInput:
+      type: object
+      additionalProperties: false
+      required: [login, password, timezone]
+      properties:
+        login:
+          type: string
+          description: 1–100 UTF-8 bytes; no outer whitespace or control characters
+        password:
+          type: string
+          format: password
+          description: 12–72 UTF-8 bytes; bcrypt cost 12, no truncation
+        timezone:
+          type: string
+          description: Explicit browser-initialized IANA timezone; Local is rejected
+    Preferences:
+      type: object
+      additionalProperties: false
+      required: [timezone]
+      properties:
+        timezone:
+          type: string
+          description: IANA timezone name (maximum 100 bytes); Local is rejected
+    Account:
+      type: object
+      additionalProperties: false
+      required: [login, timezone]
+      properties:
+        login:
+          type: string
+        timezone:
+          type: string
+    Session:
+      type: object
+      additionalProperties: false
+      required: [account, csrf_token]
+      properties:
+        account:
+          $ref: '#/components/schemas/Account'
+        csrf_token:
+          type: string
+    Languages:
+      type: array
+      items:
+        type: object
+        additionalProperties: false
+        required: [id, name, bcp47_tag, direction, analyzer_key, analyzer_config, default_writing_mode]
+        properties:
+          id:
+            type: string
+          name:
+            type: string
+          bcp47_tag:
+            type: string
+            nullable: true
+          direction:
+            type: string
+            enum: [ltr, rtl]
+          analyzer_key:
+            type: string
+          analyzer_config:
+            type: object
+          default_writing_mode:
+            type: string
+            enum: [horizontal-tb, vertical-rl]
     Health:
       type: object
       additionalProperties: false
@@ -70,9 +349,42 @@ components:
                 - not_found
                 - method_not_allowed
                 - internal_error
+                - csrf_failed
+                - setup_forbidden
+                - setup_closed
+                - invalid_input
+                - unauthorized
+                - rate_limited
+                - unavailable
+                - unsupported_media_type
             message:
               type: string
   responses:
+    AccountError:
+      description: >-
+        JSON error. 400 invalid_input; 401 unauthorized (missing, invalid, expired,
+        or revoked session, or invalid credentials); 403 csrf_failed or
+        setup_forbidden; 409 setup_closed; 415 unsupported_media_type;
+        503 unavailable. Unknown API paths require authentication and return 404
+        not_found after mutation protections when applicable.
+      content:
+        application/json:
+          schema:
+            $ref: '#/components/schemas/APIError'
+    RateLimited:
+      description: >-
+        10 attempts per fixed five-minute window shared across login and authorized
+        setup requests, all source IPs and processes. Successful attempts count.
+        The budget survives restarts; recovery does not reset it.
+      headers:
+        Retry-After:
+          schema:
+            type: string
+            enum: ['300']
+      content:
+        application/json:
+          schema:
+            $ref: '#/components/schemas/APIError'
     Healthy:
       description: 'Healthy; Cache-Control: no-store'
       content:

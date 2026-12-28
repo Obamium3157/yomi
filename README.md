@@ -6,7 +6,7 @@ The main workflow is to import a text, read it with dictionary assistance, selec
 
 ## Project status
 
-The Go backend runtime, PostgreSQL development environment, health API, migrations, and backend CI are implemented. The reading application, authentication, and frontend are not implemented yet.
+The Go backend runtime, PostgreSQL environment, health API, single-account authentication/recovery, persisted timezone preferences, internal language profiles, migrations, and backend CI are implemented. The reading application and frontend are not implemented yet. A persisted Japanese profile selects Kagome, but analysis itself is not implemented.
 
 The Japanese-first MVP plans TXT/EPUB import, horizontal and TBRL reading, arbitrary text selection, dictionary-assisted personal vocabulary, reading/lookup statistics, and backup/restore. See [requirements](docs/requirements.md) for the full scope and exclusions.
 
@@ -49,7 +49,9 @@ Prerequisite: Docker Engine with Compose v2 (Linux containers; on Windows, start
 docker compose up --build --wait --wait-timeout 180 backend
 ```
 
-This builds the backend, starts PostgreSQL 17, applies migrations, and waits for readiness. There is no UI yet. PostgreSQL binds to host loopback at `127.0.0.1:5432`; HTTP binds to `127.0.0.1:8080`. Both host ports must be available; if another local service uses either port, stop that service or use a local Compose override for the conflicting mapping. Authentication is not implemented for HTTP, so do not expose this environment publicly.
+This builds the backend, starts PostgreSQL 17, applies migrations, and waits for readiness. There is no UI yet. PostgreSQL binds to host loopback at `127.0.0.1:5432`; HTTP binds to `127.0.0.1:8080`. Both host ports must be available; if another local service uses either port, stop that service or use a local Compose override for the conflicting mapping. Keep this private-network deployment off the public internet; use HTTPS beyond trusted loopback development.
+
+For initial account creation, configure `SETUP_TOKEN` and follow [account setup and recovery](docs/account-security.md). Empty `SETUP_TOKEN` disables setup; login remains available after provisioning. All account API contracts are in [OpenAPI](api/openapi.yml).
 
 - `http://localhost:8080/health/live`: process liveness, independent of PostgreSQL.
 - `http://localhost:8080/health/ready`: database connectivity; returns 503 during an outage, not a schema-compatibility check.
@@ -77,6 +79,8 @@ To use Compose's database, run `docker compose up --wait db`, set `DATABASE_URL=
 | `LOG_LEVEL` | `info` | `debug`, `info`, `warn`, or `error` |
 | `DATABASE_TIMEOUT` | `3s` | Startup connection and readiness deadline |
 | `SHUTDOWN_TIMEOUT` | `10s` | HTTP request drain deadline |
+| `PUBLIC_ORIGIN` | `http://localhost:8080` | Exact browser origin; HTTPS enables Secure cookies |
+| `SETUP_TOKEN` | empty | Operator-generated 32–256 byte secret; empty disables setup |
 
 Both timeouts must be positive Go durations no greater than `1m`. With database settings exported:
 
@@ -91,7 +95,7 @@ Database failure logs include a safe `error_kind` (for example `invalid_configur
 
 ### Migrations and SQL generation
 
-SQL migrations live in `internal/database/migrations` and are embedded in the binary. Add new Goose migration files rather than editing applied ones; rebuild the image after changes. The initial migration creates only the `yomi` namespace, not product tables. Migration history stays in `public.goose_db_version`, regardless of the connection's search path.
+SQL migrations live in `internal/database/migrations` and are embedded in the binary. Add new Goose migration files rather than editing applied ones; rebuild the image after changes. Migration 1 creates the `yomi` namespace; migration 2 adds the account, sessions, shared login budget, and internal language profiles. Migration history stays in `public.goose_db_version`, regardless of the connection's search path.
 
 ```sh
 docker compose run --rm migrate

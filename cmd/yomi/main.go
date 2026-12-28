@@ -2,18 +2,26 @@ package main
 
 import (
 	"context"
+	"errors"
+	"io"
 	"log/slog"
 	"os"
 	"os/signal"
+	"strings"
 	"syscall"
 	"time"
 
+	"yomi/internal/account"
 	"yomi/internal/app"
 	"yomi/internal/config"
 	"yomi/internal/database"
 )
 
-const migrationTimeout = time.Minute
+const (
+	migrationTimeout = time.Minute
+	// Maximum bcrypt password plus CRLF, and one byte to detect overflow.
+	recoveryInputLimit = 75
+)
 
 func main() {
 	os.Exit(run())
@@ -39,10 +47,56 @@ func run() int {
 		return runServer(ctx, cfg, logger)
 	case isMigrateCommand(args):
 		return runMigration(ctx, cfg.DatabaseURL, args[1], logger)
+	case len(args) == 2 && args[0] == "recover-password" && args[1] == "--password-stdin":
+		return runPasswordRecovery(ctx, cfg, os.Stdin, logger)
 	default:
-		logger.Error("usage: yomi [migrate up|down]")
+		logger.Error("usage: yomi [migrate up|down] | recover-password --password-stdin")
 		return 1
 	}
+}
+
+func runPasswordRecovery(ctx context.Context, cfg config.Config, input io.Reader, logger *slog.Logger) int {
+	// Noninteractive, bounded stdin avoids secrets in process arguments, shell
+	// history, or container environment. Operators must redirect a private input.
+	data, err := io.ReadAll(io.LimitReader(input, recoveryInputLimit))
+	if err != nil {
+		logger.Error("cannot read recovery password from stdin")
+		return 1
+	}
+	password, err := parseRecoveryPassword(data)
+	if err != nil {
+		logger.Error("supply a 12–72 byte password on stdin, optionally followed by a newline")
+		return 1
+	}
+
+	ctx, cancel := context.WithTimeout(ctx, migrationTimeout)
+	defer cancel()
+	pool, err := database.Open(ctx, cfg.DatabaseURL, cfg.DatabaseTimeout)
+	if err != nil {
+		logger.LogAttrs(ctx, slog.LevelError, "password recovery database connection failed", database.ErrorAttributes(err)...)
+		return 1
+	}
+	defer pool.Close()
+	if err := account.New(pool, time.Now).RecoverPassword(ctx, password); err != nil {
+		logger.LogAttrs(ctx, slog.LevelError, "password recovery failed; complete initial setup first and check database availability", database.ErrorAttributes(err)...)
+		return 1
+	}
+	logger.Info("password recovered; all sessions revoked")
+	return 0
+}
+
+func parseRecoveryPassword(data []byte) (string, error) {
+	if len(data) >= recoveryInputLimit {
+		return "", errors.New("recovery input exceeds password and newline limit")
+	}
+	password, newline := strings.CutSuffix(string(data), "\n")
+	if newline {
+		password = strings.TrimSuffix(password, "\r")
+	}
+	if err := account.ValidatePassword(password); err != nil {
+		return "", err
+	}
+	return password, nil
 }
 
 func newLogger(level slog.Level) *slog.Logger {

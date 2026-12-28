@@ -37,6 +37,8 @@ services:
     environment:
       DATABASE_URL: postgres://yomi@db:5432/yomi?sslmode=disable
       PGPASSWORD: ${POSTGRES_PASSWORD:?Set POSTGRES_PASSWORD in .env; see .env.example}
+      PUBLIC_ORIGIN: ${PUBLIC_ORIGIN:-http://localhost:8080}
+      SETUP_TOKEN: ${SETUP_TOKEN:-}
     ports:
       - "127.0.0.1:8080:8080"
     depends_on:

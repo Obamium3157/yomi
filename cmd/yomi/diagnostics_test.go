@@ -113,6 +113,10 @@ func TestCLIMigrationLogsSQLStateWithoutSQLDetails(t *testing.T) {
 	if err := database.Migrate(ctx, databaseURL, "up"); err != nil {
 		t.Fatal("prepare migration diagnostic fixture failed")
 	}
+	// Remove migration 2 first so the next down exercises the namespace guard.
+	if err := database.Migrate(ctx, databaseURL, "down"); err != nil {
+		t.Fatal("prepare namespace rollback diagnostic fixture failed")
+	}
 	connection := migrationObserver(t, databaseURL)
 	if _, err := connection.Exec(ctx, `CREATE TABLE yomi."secret-marker" (id integer)`); err != nil {
 		t.Fatal("create nonempty namespace fixture failed")

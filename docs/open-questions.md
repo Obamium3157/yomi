@@ -37,8 +37,9 @@ The product discussion has happened; MVP metrics and lookup ranking are specifie
 
 ## Before deployment and recovery
 
+Account provisioning and the in-container recovery command are implemented in [account setup and recovery](account-security.md).
+
 - Which Linux host CPU architecture and minimum resources must be supported?
-- Design safe one-time first-run provisioning and the exact in-container administrator password-reset command; those flows are agreed, not a reason to add public registration.
 - How will local HTTPS be terminated and the hostname be configured on the actual private network?
 - Define backup archive versioning, consistent database/file snapshots, optional dictionary inclusion, and restore preflight/rollback behavior.
 - Are scheduled backups desired later? Manual creation, download to the user device, and restore are already required.

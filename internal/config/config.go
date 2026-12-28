@@ -17,6 +17,8 @@ type Config struct {
 	LogLevel        slog.Level
 	DatabaseTimeout time.Duration
 	ShutdownTimeout time.Duration
+	PublicOrigin    string
+	SetupToken      string
 }
 
 // Parse validates an explicit environment snapshot without including its values in errors.
@@ -27,6 +29,8 @@ func Parse(env map[string]string) (Config, error) {
 		LogLevel:        slog.LevelInfo,
 		DatabaseTimeout: 3 * time.Second,
 		ShutdownTimeout: 10 * time.Second,
+		PublicOrigin:    "http://localhost:8080",
+		SetupToken:      env["SETUP_TOKEN"],
 	}
 
 	if value, ok := env["HTTP_ADDR"]; ok {
@@ -37,6 +41,15 @@ func Parse(env map[string]string) (Config, error) {
 	}
 	if err := validateDatabaseURL(cfg.DatabaseURL); err != nil {
 		return Config{}, err
+	}
+	if value, ok := env["PUBLIC_ORIGIN"]; ok {
+		cfg.PublicOrigin = value
+	}
+	if err := validatePublicOrigin(cfg.PublicOrigin); err != nil {
+		return Config{}, err
+	}
+	if cfg.SetupToken != "" && (len(cfg.SetupToken) < 32 || len(cfg.SetupToken) > 256) {
+		return Config{}, errors.New("SETUP_TOKEN must contain 32–256 bytes, or be empty to disable setup")
 	}
 
 	if value, ok := env["LOG_LEVEL"]; ok {
@@ -55,6 +68,15 @@ func Parse(env map[string]string) (Config, error) {
 	}
 
 	return cfg, nil
+}
+
+func validatePublicOrigin(raw string) error {
+	u, err := url.Parse(raw)
+	if err != nil || u.Hostname() == "" || (u.Scheme != "http" && u.Scheme != "https") ||
+		u.User != nil || u.Path != "" || u.RawQuery != "" || u.ForceQuery || u.Fragment != "" || u.Opaque != "" {
+		return errors.New("PUBLIC_ORIGIN must be an http(s) origin without credentials, path, query, or fragment")
+	}
+	return nil
 }
 
 func validateHTTPAddr(addr string) error {

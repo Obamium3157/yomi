@@ -3,3 +3,39 @@
 //   sqlc v1.30.0
 
 package dbsql
+
+import (
+	"github.com/jackc/pgx/v5/pgtype"
+)
+
+type YomiAccount struct {
+	ID           int16
+	Login        string
+	PasswordHash string
+	Timezone     string
+	CreatedAt    pgtype.Timestamptz
+}
+
+type YomiLanguage struct {
+	ID                 string
+	Name               string
+	Bcp47Tag           pgtype.Text
+	Direction          string
+	AnalyzerKey        string
+	AnalyzerConfig     []byte
+	DefaultWritingMode string
+}
+
+type YomiLoginLimit struct {
+	ID          int16
+	WindowStart pgtype.Timestamptz
+	Attempts    int32
+}
+
+type YomiSession struct {
+	TokenHash []byte
+	AccountID int16
+	ExpiresAt pgtype.Timestamptz
+	RevokedAt pgtype.Timestamptz
+	CreatedAt pgtype.Timestamptz
+}

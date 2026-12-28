@@ -75,13 +75,13 @@ func TestCLIFailures(t *testing.T) {
 func TestCLIMigrations(t *testing.T) {
 	databaseURL := testdb.New(t)
 	connection := migrationObserver(t, databaseURL)
-	for _, direction := range []string{"up", "up", "down", "up"} {
+	for i, direction := range []string{"up", "up", "down", "down", "up"} {
 		code, output := executeCLI(t, []string{"migrate", direction}, map[string]string{"DATABASE_URL": databaseURL})
 		if code != 0 || !strings.Contains(output, "migrations completed") {
 			t.Fatalf("migrate %s: exit=%d output=%s", direction, code, output)
 		}
 		assertSafeCLILogs(t, output)
-		assertMigrationNamespace(t, connection, direction != "down")
+		assertMigrationNamespace(t, connection, i != 3)
 	}
 }
 
@@ -101,6 +101,11 @@ func TestCLIProcess(t *testing.T) {
 
 func executeCLI(t *testing.T, args []string, overrides map[string]string) (int, string) {
 	t.Helper()
+	return executeCLIWithInput(t, args, overrides, "")
+}
+
+func executeCLIWithInput(t *testing.T, args []string, overrides map[string]string, input string) (int, string) {
+	t.Helper()
 	executable, err := os.Executable()
 	if err != nil {
 		t.Fatal(err)
@@ -110,6 +115,7 @@ func executeCLI(t *testing.T, args []string, overrides map[string]string) (int, 
 	commandArgs := append([]string{"-test.run=^TestCLIProcess$", "--"}, args...)
 	command := exec.CommandContext(ctx, executable, commandArgs...)
 	command.Env = cliEnvironment(overrides)
+	command.Stdin = strings.NewReader(input)
 	output, err := command.CombinedOutput()
 	if ctx.Err() != nil {
 		t.Fatal("CLI process did not finish before its deadline")
@@ -132,6 +138,8 @@ func cliEnvironment(overrides map[string]string) []string {
 		"DATABASE_TIMEOUT": "1s",
 		"SHUTDOWN_TIMEOUT": "1s",
 		"LOG_LEVEL":        "info",
+		"PUBLIC_ORIGIN":    "http://localhost:8080",
+		"SETUP_TOKEN":      "",
 	}
 	for key, value := range overrides {
 		settings[key] = value

@@ -10,6 +10,7 @@ import (
 	"net/http"
 	"time"
 
+	"yomi/internal/account"
 	"yomi/internal/config"
 	"yomi/internal/database"
 	"yomi/internal/database/dbsql"
@@ -42,7 +43,13 @@ func Run(ctx context.Context, cfg config.Config, logger *slog.Logger) error {
 	}
 
 	server := &http.Server{
-		Handler:           httpapi.NewHandler(check, cfg.DatabaseTimeout, logger),
+		Handler: httpapi.NewAccountHandler(check, httpapi.AccountOptions{
+			Service:      account.New(pool, time.Now),
+			Queries:      queries,
+			PublicOrigin: cfg.PublicOrigin,
+			SetupToken:   cfg.SetupToken,
+			Timeout:      cfg.DatabaseTimeout,
+		}, logger),
 		ReadHeaderTimeout: 5 * time.Second,
 		ReadTimeout:       10 * time.Second,
 		WriteTimeout:      65 * time.Second,

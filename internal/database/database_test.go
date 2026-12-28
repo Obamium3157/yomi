@@ -50,7 +50,11 @@ func TestPostgresConnectivityAndMigrations(t *testing.T) {
 
 	// A second connection verifies persistence independent of the first pool.
 	second := openTestPool(t, ctx, databaseURL)
-	assertVersion(t, ctx, second, 1)
+	assertVersion(t, ctx, second, 2)
+
+	// Reverse product tables first, then exercise the namespace's refusal to
+	// remove unrelated data. Each down still reverses exactly one migration.
+	mustMigrate(t, ctx, databaseURL, "down")
 
 	assertFailedDownKeepsState(t, ctx, pool, databaseURL)
 
@@ -59,7 +63,7 @@ func TestPostgresConnectivityAndMigrations(t *testing.T) {
 	assertVersion(t, ctx, pool, 0)
 	mustMigrate(t, ctx, databaseURL, "up")
 	assertNamespace(t, ctx, pool, true)
-	assertVersion(t, ctx, pool, 1)
+	assertVersion(t, ctx, pool, 2)
 }
 
 func TestConcurrentMigrations(t *testing.T) {
@@ -127,6 +131,9 @@ func TestMigrationsKeepHistoryWhenCurrentSchemaChanges(t *testing.T) {
 	assertPublicMigrationHistory(t, ctx, pool)
 
 	mustMigrate(t, ctx, databaseURL, "down")
+	assertNamespace(t, ctx, pool, true)
+	assertVersion(t, ctx, pool, 1)
+	mustMigrate(t, ctx, databaseURL, "down")
 	assertNamespace(t, ctx, pool, false)
 	assertVersion(t, ctx, pool, 0)
 	mustMigrate(t, ctx, databaseURL, "up")
@@ -161,7 +168,7 @@ func assertCurrentSchema(t *testing.T, ctx context.Context, pool *pgxpool.Pool, 
 
 func assertPublicMigrationHistory(t *testing.T, ctx context.Context, pool *pgxpool.Pool) {
 	t.Helper()
-	assertVersion(t, ctx, pool, 1)
+	assertVersion(t, ctx, pool, 2)
 
 	var shadowTables int
 	err := pool.QueryRow(ctx, `SELECT count(*) FROM pg_tables

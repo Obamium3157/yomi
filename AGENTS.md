@@ -2,7 +2,7 @@
 
 ## Read before changing code
 
-Yomi is a personal, Japanese-first, multilingual reading application. The repository contains a Go backend runtime, PostgreSQL development/verification infrastructure, specifications, a visual reference, and coding/frontend skills. Product modules and frontend are not yet implemented. Do not describe planned features as working functionality.
+Yomi is a personal, Japanese-first, multilingual reading application. The repository contains a Go backend runtime, single-account authentication/recovery, persisted timezone preferences and internal language profiles, PostgreSQL development/verification infrastructure, specifications, a visual reference, and coding/frontend skills. The reading-product modules and frontend are not yet implemented. Do not describe planned features as working functionality.
 
 Read the relevant specifications before implementing a feature:
 

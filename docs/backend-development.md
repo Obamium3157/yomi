@@ -2,9 +2,9 @@
 
 ## Implemented boundary
 
-`cmd/yomi` runs the infrastructure API using `net/http`, JSON `slog` logging, and a `pgx` connection pool. No frontend, account, product schema, or feature endpoints exist. The initial [OpenAPI contract](../api/openapi.yml) documents the health operations and common error shape. Maintain this contract in YAML; JSON remains the API response format.
+`cmd/yomi` runs the health and single-account API using `net/http`, JSON `slog` logging, and a `pgx` connection pool. Account setup/login/logout, server-side sessions, password recovery, timezone preferences, and internal language profiles are implemented; no frontend or reading-product endpoints exist. The [OpenAPI contract](../api/openapi.yml) documents implemented operations. Maintain it in YAML; JSON remains the API response format. See [account setup and recovery](account-security.md) for security policy and commands.
 
-The initial migration creates only the `yomi` PostgreSQL namespace. Goose stores migration history explicitly in `public.goose_db_version`, independent of the connection's `search_path`. This is not a commitment to a product data model. Future product migrations must be separate, explicit SQL files.
+Migration 1 creates the `yomi` PostgreSQL namespace. Migration 2 adds the sole account, sessions, shared login budget, and language profiles seeded with Japanese. Goose stores migration history explicitly in `public.goose_db_version`, independent of the connection's `search_path`. Future product migrations must be separate, explicit SQL files.
 
 ## Clean-checkout startup
 
@@ -17,7 +17,7 @@ Requirements: Docker Engine and Compose v2 supporting `--wait` and completed-ser
 docker compose up --build --wait --wait-timeout 180 backend
 ```
 
-PostgreSQL 17 joins the default Docker network and the internal `database` network. A one-shot `migrate` service applies embedded SQL before the backend starts. Readiness is available at `http://localhost:8080/health/ready`; liveness at `http://localhost:8080/health/live`. Both support GET and HEAD. Following `compose.yaml`, HTTP publishes `127.0.0.1:8080` and PostgreSQL publishes `127.0.0.1:5432` for native development. Both host ports must be available. If another local service uses either port, stop that service or use a local Compose override for the conflicting mapping; do not broaden the loopback binding. No HTTP account/authentication boundary is implemented, so do not expose this environment publicly.
+PostgreSQL 17 joins the default Docker network and the internal `database` network. A one-shot `migrate` service applies embedded SQL before the backend starts. Readiness is available at `http://localhost:8080/health/ready`; liveness at `http://localhost:8080/health/live`. Both support GET and HEAD. Following `compose.yaml`, HTTP publishes `127.0.0.1:8080` and PostgreSQL publishes `127.0.0.1:5432` for native development. Both host ports must be available. If another local service uses either port, stop that service or use a local Compose override for the conflicting mapping; do not broaden the loopback binding. Authentication does not make this development environment suitable for public exposure. Set the exact browser origin and a random setup token before [provisioning](account-security.md#bootstrap).
 
 PostgreSQL health checks explicitly probe TCP at `127.0.0.1`, not the default Unix socket. The image's first-run bootstrap server accepts only Unix-socket connections; treating it as healthy can start migrations before the network listener exists. The development, disposable-test, and CI PostgreSQL health checks all use this TCP check.
 
@@ -38,6 +38,8 @@ docker compose down
 | `LOG_LEVEL`          | `info`   | `debug`, `info`, `warn`, `error`                                          |
 | `DATABASE_TIMEOUT`   | `3s`     | Positive Go duration, maximum `1m`; startup connection/readiness deadline |
 | `SHUTDOWN_TIMEOUT`   | `10s`    | Positive Go duration, maximum `1m`; HTTP drain deadline                   |
+| `PUBLIC_ORIGIN`      | `http://localhost:8080` | Exact HTTP(S) origin, without path, credentials, query, or fragment; controls Origin checks and Secure cookies |
+| `SETUP_TOKEN`        | empty | Operator-generated 32–256 byte secret; empty disables first-run setup |
 
 `pgx` also honors standard PostgreSQL environment settings such as `PGPASSWORD` and TLS parameters in the URL. Compose supplies the password separately through `PGPASSWORD`, so password URL escaping is unnecessary. For native use, export `DATABASE_URL` and `PGPASSWORD` before `go run ./cmd/yomi`; no `.env` loader is included. To use Compose's database, run `docker compose up --wait db`, set `DATABASE_URL=postgres://yomi@127.0.0.1:5432/yomi?sslmode=disable`, and set `PGPASSWORD` to the password from `.env`. Run the native migration command below before starting the native server. Stop the containerized backend first if it occupies the default HTTP port. `db:5432` is a container-only address; native processes use the published host port. An independently supplied development PostgreSQL server is also supported.
 
@@ -45,7 +47,7 @@ Syntax/configuration errors identify the variable and required format without ec
 
 The pool permits at most 10 connections and verifies connectivity before HTTP startup. An unavailable database therefore prevents initial startup; after startup, liveness stays 200 during a database outage and readiness returns 503 until queries succeed again. Readiness checks connectivity, **not schema compatibility**. Apply migrations before serving; the normal executable deliberately does not migrate automatically.
 
-HTTP has a 5s header-read timeout, 10s read timeout, 65s write timeout, 60s idle timeout, and 16 KiB header limit. These limits suit the current health-only API; future upload/streaming features must revisit them. Unknown paths return JSON 404; unsupported health methods return JSON 405 with `Allow: GET, HEAD`. Application errors use `{"error":{"code":"...","message":"..."}}`. Standard-library protocol errors (for example malformed HTTP) are outside this application envelope.
+HTTP has a 5s header-read timeout, 10s read timeout, 65s write timeout, 60s idle timeout, and 16 KiB header limit. Account requests use a `DATABASE_TIMEOUT` context and a 4096-byte JSON body limit. Database I/O honors that context; bcrypt cannot be interrupted mid-hash, so its CPU work is not bounded by the context deadline. Future upload/streaming features must revisit these limits. Unknown non-API paths return JSON 404; unsupported health methods return JSON 405 with `Allow: GET, HEAD`. Unknown API paths/methods first require authentication and mutation protection, then return JSON 404. Application errors use `{"error":{"code":"...","message":"..."}}`. Standard-library protocol errors (for example malformed HTTP) are outside this application envelope.
 
 ## Migration and query workflow
 
@@ -65,7 +67,7 @@ The history table is schema-qualified because PostgreSQL's default `"$user", pub
 
 `go run ./cmd/yomi migrate down` (or `docker compose run --rm migrate migrate down`) reverses **one** migration. This is an administrative, potentially destructive command, not part of routine startup. Only exercise rollback on disposable databases unless the migration/data consequences have been reviewed. The namespace rollback intentionally refuses to remove a nonempty schema; it does not use `CASCADE`.
 
-The only query currently generated is the actual readiness query, `SELECT 1`. SQL inputs are authoritative:
+Generated queries include readiness, account/session operations, the atomic login budget, and language-profile reads. SQL inputs are authoritative:
 
 ```sh
 go run github.com/sqlc-dev/sqlc/cmd/sqlc@v1.30.0 generate
@@ -85,7 +87,7 @@ go run github.com/getkin/kin-openapi/cmd/validate@v0.133.0 api/openapi.yml
 
 Run `gofmt` on changed Go files. `go test` without `TEST_DATABASE_URL` **skips PostgreSQL integration tests**, but still runs configuration, HTTP, contract, cancellation, and shutdown tests. A passing unit-only run is not proof of database/container behavior.
 
-The contract tests load and validate the YAML document using `kin-openapi` v0.133.0, the same version as the CLI validator above. This is a test dependency, not a runtime API layer. They check health operation schema references, validate actual JSON responses for GET 200/503 and rejected-method 405 against those schemas, and verify bodyless HEAD responses during health and database failure. Unknown-path 404 behavior is covered separately by handler tests, not by an OpenAPI path operation.
+The contract tests load and validate the YAML document using `kin-openapi` v0.133.0, the same version as the CLI validator above. This is a test dependency, not a runtime API layer. They check health operation schema references, validate actual JSON responses for GET 200/503 and rejected-method 405 against those schemas, and verify bodyless HEAD responses during health and database failure. Account PostgreSQL HTTP tests additionally validate successful and rejected operation responses against the contract. Unknown-path behavior has no OpenAPI path operation and is covered separately.
 
 To run all tests against a fresh disposable PostgreSQL server:
 
@@ -110,7 +112,7 @@ Unit tests also cover configuration boundaries, request deadlines/cancellation, 
 docker build -t yomi-backend:local .
 ```
 
-The multi-stage image builds a static Go executable and runs as numeric non-root UID/GID 65532 in Debian bookworm-slim with CA certificates. Curl supports Compose's HTTP readiness check. The image contains no frontend, `.env`, or product assets. Production operators must supply a PostgreSQL URL/credentials, appropriate TLS, network isolation, migration execution, and persistent database storage. The development Compose superuser is not a production least-privilege deployment design; backup/restore and account provisioning remain later work.
+The multi-stage image builds a static Go executable and runs as numeric non-root UID/GID 65532 in Debian bookworm-slim with CA certificates. Curl supports Compose's HTTP readiness check. IANA timezone data is embedded in Go. The image contains no frontend, `.env`, or product assets. Production operators must supply a PostgreSQL URL/credentials, appropriate TLS, network isolation, migration execution, and persistent database storage. The development Compose superuser is not a production least-privilege deployment design; backup/restore remains later work. [Account provisioning and administrator recovery](account-security.md) are implemented without email or external services.
 
 SIGINT/SIGTERM initiates HTTP draining before closing the database pool. Existing requests are allowed to complete until `SHUTDOWN_TIMEOUT`; on expiry, their contexts are canceled and connections are closed, and the process reports failure rather than claiming graceful completion. Current database operations honor request contexts and release acquired connections before pool shutdown. The implementation is not a guarantee of bounded exit for future handlers that ignore cancellation or leak pool acquisitions. Compose allows 15s before force-killing the default 10s drain; increase its stop grace period if changing the timeout. The serving goroutine is always joined.
 

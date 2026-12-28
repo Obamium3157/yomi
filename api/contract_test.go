@@ -25,7 +25,7 @@ func TestContractHealthOperations(t *testing.T) {
 	}
 
 	server := newHealthyServer(t)
-	for path := range contract.Paths.Map() {
+	for _, path := range []string{"/health/live", "/health/ready"} {
 		assertHealthyHead(t, server, path)
 	}
 }
@@ -67,8 +67,8 @@ func loadContract(t *testing.T) *openapi3.T {
 	if err := contract.Validate(t.Context()); err != nil {
 		t.Fatalf("validate OpenAPI contract: %v", err)
 	}
-	if contract.OpenAPI != "3.0.3" || contract.Paths.Len() != 2 {
-		t.Fatal("expected infrastructure-only OpenAPI contract")
+	if contract.OpenAPI != "3.0.3" || contract.Paths.Len() != 8 {
+		t.Fatal("expected health and single-account OpenAPI contract")
 	}
 
 	return contract
