@@ -9,6 +9,7 @@ import (
 	"net"
 	"net/http"
 	"strings"
+	"sync/atomic"
 	"testing"
 	"time"
 )
@@ -31,10 +32,10 @@ func TestServerDiagnosticsAreRedacted(t *testing.T) {
 }
 
 func TestServeDrainsRequests(t *testing.T) {
-	started := make(chan struct{})
+	started := make(chan context.Context, 1)
 	release := make(chan struct{})
 	running := startServe(t, time.Second, func(w http.ResponseWriter, r *http.Request) {
-		close(started)
+		started <- r.Context()
 		select {
 		case <-release:
 			w.WriteHeader(http.StatusNoContent)
@@ -42,12 +43,21 @@ func TestServeDrainsRequests(t *testing.T) {
 		}
 	})
 	requestDone := getAsync(running.addr)
-	receive(t, started, "request did not start")
+	requestContext := receive(t, started, "request did not start")
 
 	shutdownStarted := make(chan struct{})
 	running.server.RegisterOnShutdown(func() { close(shutdownStarted) })
 	running.stop()
 	receive(t, shutdownStarted, "shutdown did not start")
+	if requestContext.Err() != nil {
+		t.Fatal("request was canceled before it could drain")
+	}
+	select {
+	case err := <-running.result:
+		t.Fatalf("serve returned before request release: %v", err)
+	default:
+	}
+	assertListenerClosed(t, running.addr)
 	close(release)
 
 	if err := receive(t, requestDone, "request did not finish"); err != nil {
@@ -56,10 +66,7 @@ func TestServeDrainsRequests(t *testing.T) {
 	if err := receive(t, running.result, "serve did not return"); err != nil {
 		t.Fatalf("graceful shutdown: %v", err)
 	}
-	if conn, err := net.DialTimeout("tcp", running.addr, time.Second); err == nil {
-		conn.Close()
-		t.Fatal("listener remained open")
-	}
+	assertListenerClosed(t, running.addr)
 }
 
 func TestServeForcedShutdownCancelsRequest(t *testing.T) {
@@ -85,8 +92,8 @@ func TestServeForcedShutdownCancelsRequest(t *testing.T) {
 }
 
 func TestServeFailureClosesListener(t *testing.T) {
-	listener := listenLocal(t)
-	listener.Close()
+	acceptErr := errors.New("accept failed")
+	listener := &failingListener{Listener: listenLocal(t), err: acceptErr}
 
 	err := serve(
 		context.Background(),
@@ -96,9 +103,13 @@ func TestServeFailureClosesListener(t *testing.T) {
 		slog.New(slog.NewTextHandler(io.Discard, nil)),
 	)
 
-	if err == nil {
-		t.Fatal("expected listener failure")
+	if !errors.Is(err, acceptErr) {
+		t.Fatalf("listener failure was not preserved: %v", err)
 	}
+	if !listener.closed.Load() {
+		t.Fatal("failed listener was not closed")
+	}
+	assertListenerClosed(t, listener.Addr().String())
 }
 
 type runningServer struct {
@@ -115,12 +126,20 @@ func startServe(t *testing.T, shutdownTimeout time.Duration, handler http.Handle
 	server := &http.Server{Handler: handler}
 	listener := listenLocal(t)
 	ctx, cancel := context.WithCancel(context.Background())
-	t.Cleanup(cancel)
 
 	result := make(chan error, 1)
+	done := make(chan struct{})
 	go func() {
+		defer close(done)
 		result <- serve(ctx, server, listener, shutdownTimeout, slog.Default())
 	}()
+	t.Cleanup(func() {
+		cancel()
+		if err := server.Close(); err != nil {
+			t.Errorf("close test HTTP server: %v", err)
+		}
+		receive(t, done, "test HTTP server did not stop")
+	})
 
 	return runningServer{server: server, addr: listener.Addr().String(), stop: cancel, result: result}
 }
@@ -132,7 +151,31 @@ func listenLocal(t *testing.T) net.Listener {
 	if err != nil {
 		t.Fatal(err)
 	}
+	t.Cleanup(func() { listener.Close() })
 	return listener
+}
+
+type failingListener struct {
+	net.Listener
+	err    error
+	closed atomic.Bool
+}
+
+func (l *failingListener) Accept() (net.Conn, error) {
+	return nil, l.err
+}
+
+func (l *failingListener) Close() error {
+	l.closed.Store(true)
+	return l.Listener.Close()
+}
+
+func assertListenerClosed(t *testing.T, addr string) {
+	t.Helper()
+	if conn, err := net.DialTimeout("tcp", addr, time.Second); err == nil {
+		conn.Close()
+		t.Fatal("listener remained open")
+	}
 }
 
 // getAsync sends a GET request and reports an error unless it ends with 204.
