@@ -3,6 +3,7 @@ package database
 import (
 	"context"
 	"errors"
+	"net/url"
 	"testing"
 	"time"
 
@@ -71,6 +72,67 @@ func TestConcurrentMigrations(t *testing.T) {
 	}
 }
 
+func TestMigrationsKeepHistoryWhenCurrentSchemaChanges(t *testing.T) {
+	// This reproduces the default "$user",public path for the Compose user yomi,
+	// without creating a shared role on the disposable PostgreSQL server.
+	databaseURL := withSearchPath(t, testdb.New(t), "yomi,public")
+	ctx := testContext(t)
+	pool := openTestPool(t, ctx, databaseURL)
+	assertCurrentSchema(t, ctx, pool, "public")
+
+	mustMigrate(t, ctx, databaseURL, "up")
+	assertCurrentSchema(t, ctx, pool, "yomi")
+
+	// Each Migrate call opens a new pool, as a recreated migration container does.
+	mustMigrate(t, ctx, databaseURL, "up")
+	assertPublicMigrationHistory(t, ctx, pool)
+
+	mustMigrate(t, ctx, databaseURL, "down")
+	assertNamespace(t, ctx, pool, false)
+	mustMigrate(t, ctx, databaseURL, "up")
+	assertPublicMigrationHistory(t, ctx, pool)
+}
+
+func withSearchPath(t *testing.T, databaseURL, searchPath string) string {
+	t.Helper()
+
+	u, err := url.Parse(databaseURL)
+	if err != nil {
+		t.Fatal("parse disposable database URL failed")
+	}
+	query := u.Query()
+	query.Set("search_path", searchPath)
+	u.RawQuery = query.Encode()
+	return u.String()
+}
+
+func assertCurrentSchema(t *testing.T, ctx context.Context, pool *pgxpool.Pool, want string) {
+	t.Helper()
+
+	var schema string
+	if err := pool.QueryRow(ctx, "SELECT current_schema()").Scan(&schema); err != nil {
+		t.Fatalf("read current schema: %v", err)
+	}
+	if schema != want {
+		t.Fatalf("current schema=%q, want %q", schema, want)
+	}
+}
+
+func assertPublicMigrationHistory(t *testing.T, ctx context.Context, pool *pgxpool.Pool) {
+	t.Helper()
+	assertVersion(t, ctx, pool, 1)
+
+	var shadowTables int
+	err := pool.QueryRow(ctx, `SELECT count(*) FROM pg_tables
+		WHERE tablename = 'goose_db_version' AND schemaname <> 'public'`).Scan(&shadowTables)
+	if err != nil {
+		t.Fatalf("check for shadow migration history: %v", err)
+	}
+	if shadowTables != 0 {
+		t.Fatalf("found %d migration history tables outside public", shadowTables)
+	}
+}
+
 func testContext(t *testing.T) context.Context {
 	t.Helper()
 
@@ -112,7 +174,7 @@ func assertVersion(t *testing.T, ctx context.Context, pool *pgxpool.Pool, want i
 	t.Helper()
 
 	var version int64
-	err := pool.QueryRow(ctx, "SELECT max(version_id) FROM goose_db_version WHERE is_applied").Scan(&version)
+	err := pool.QueryRow(ctx, "SELECT max(version_id) FROM public.goose_db_version WHERE is_applied").Scan(&version)
 	if err != nil || version != want {
 		t.Fatalf("migration version=%d, want %d, err=%v", version, want, err)
 	}

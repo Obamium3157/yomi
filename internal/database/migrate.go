@@ -11,6 +11,7 @@ import (
 	"github.com/jackc/pgx/v5"
 	"github.com/jackc/pgx/v5/stdlib"
 	"github.com/pressly/goose/v3"
+	goosedb "github.com/pressly/goose/v3/database"
 	"github.com/pressly/goose/v3/lock"
 )
 
@@ -43,10 +44,18 @@ func migrate(ctx context.Context, db *sql.DB, direction string) error {
 		return fmt.Errorf("initialize migration lock: %w", err)
 	}
 
+	// Creating the yomi schema changes current_schema() for the Compose login
+	// under PostgreSQL's default "$user",public search path. History must not move.
+	store, err := goosedb.NewStore(goosedb.DialectPostgres, "public.goose_db_version")
+	if err != nil {
+		return fmt.Errorf("initialize migration history store: %w", err)
+	}
+
 	provider, err := goose.NewProvider(
-		goose.DialectPostgres,
+		"", // The store supplies the dialect; Goose requires it to be omitted here.
 		db,
 		files,
+		goose.WithStore(store),
 		goose.WithDisableGlobalRegistry(true),
 		goose.WithSessionLocker(locker),
 	)

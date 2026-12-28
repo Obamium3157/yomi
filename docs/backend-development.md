@@ -4,7 +4,7 @@
 
 `cmd/yomi` runs the infrastructure API using `net/http`, JSON `slog` logging, and a `pgx` connection pool. No frontend, account, product schema, or feature endpoints exist. The initial [OpenAPI contract](../api/openapi.yml) documents the health operations and common error shape. Maintain this contract in YAML; JSON remains the API response format.
 
-The initial migration creates only the `yomi` PostgreSQL namespace. With the default PostgreSQL search path, Goose stores migration history in `public.goose_db_version`. This is not a commitment to a product data model. Future product migrations must be separate, explicit SQL files.
+The initial migration creates only the `yomi` PostgreSQL namespace. Goose stores migration history explicitly in `public.goose_db_version`, independent of the connection's `search_path`. This is not a commitment to a product data model. Future product migrations must be separate, explicit SQL files.
 
 ## Clean-checkout startup
 
@@ -59,6 +59,8 @@ go run ./cmd/yomi migrate up
 
 Migrations are embedded in the binary from `internal/database/migrations/*.sql`; rebuild the image when SQL changes. Use sequential names such as `00002_description.sql` and Goose `-- +goose Up` / `-- +goose Down` sections. Do not edit an applied migration. Migrations use transactions and a PostgreSQL session advisory lock so independent migrators serialize. The CLI bounds migration work to one minute; Goose may additionally spend up to one minute releasing its session lock with detached cleanup. Larger future migrations will need an explicit operational review.
 
+The history table is schema-qualified because PostgreSQL's default `"$user", public` search path changes its current schema once a schema matching the login role exists. In Compose, both the role and application schema are named `yomi`; unqualified history could otherwise be initialized again after container recreation. Existing `public` history is reused. If an older build left an extra history table in another schema, inspect both histories before administrative cleanup; the migrator does not automatically move or delete them. Do not reset a data volume to work around this error.
+
 `go run ./cmd/yomi migrate down` (or `docker compose run --rm migrate migrate down`) reverses **one** migration. This is an administrative, potentially destructive command, not part of routine startup. Only exercise rollback on disposable databases unless the migration/data consequences have been reviewed. The namespace rollback intentionally refuses to remove a nonempty schema; it does not use `CASCADE`.
 
 The only query currently generated is the actual readiness query, `SELECT 1`. SQL inputs are authoritative:
@@ -94,9 +96,9 @@ This standalone Compose file never mounts the development data volume. Its datab
 
 Alternatively set `TEST_DATABASE_URL` to a **disposable** PostgreSQL server's admin database with `CREATEDB` privileges and run `go test -race -count=1 ./...`. `internal/testdb.New` creates a random database per test, registers forced-drop cleanup, and returns a URL referencing only that database. Tests never apply migrations against the supplied admin database. A failed connection is a failure, not a skip. Abruptly killing the test process can leave `yomi_test_*` databases behind; clean those up only on the designated disposable server.
 
-PostgreSQL tests cover generated connectivity queries, migration up/repeat/down/reapply, transactional rollback on failed down, concurrent migration locking, lost-database readiness/liveness, and pool cleanup after partial startup failure. HTTP shutdown tests coordinate request/drain/cancellation events without sleep-based assertions.
+PostgreSQL tests cover generated connectivity queries, migration up/repeat/down/reapply, history stability when the current schema changes, transactional rollback on failed down, concurrent migration locking, lost-database readiness/liveness, and pool cleanup after partial startup failure. HTTP shutdown tests coordinate request/drain/cancellation events without sleep-based assertions.
 
-[CI](../.github/workflows/backend.yml) runs formatting, dependency/generation drift, OpenAPI validation, vet, race-enabled tests against PostgreSQL, and build. Its Compose smoke test builds the production image, verifies health during database outage/recovery, recreates containers while preserving migration history, and checks successful shutdown and closed database sessions. This requires a Linux Docker-capable runner; it is not a claim that those checks ran in every local environment.
+[CI](../.github/workflows/backend.yml) runs formatting, dependency/generation drift, OpenAPI validation, vet, race-enabled tests against PostgreSQL, and build. Its Compose smoke test builds the production image, verifies health during database outage/recovery, recreates containers while preserving migration history, and checks successful shutdown and closed database sessions. If the smoke test fails, CI captures service logs before removing its disposable data. This requires a Linux Docker-capable runner; it is not a claim that those checks ran in every local environment.
 
 ## Production image and shutdown
 

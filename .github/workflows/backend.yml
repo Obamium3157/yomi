@@ -41,6 +41,7 @@ jobs:
       - name: Validate OpenAPI
         run: go run github.com/getkin/kin-openapi/cmd/validate@v0.133.0 api/openapi.yml
       - name: Compose smoke test
+        id: smoke
         env:
           POSTGRES_PASSWORD: ${{ github.run_id }}-${{ github.run_attempt }}-disposable
         run: |
@@ -54,10 +55,16 @@ jobs:
           docker compose start --wait db
           curl --fail --retry 10 --retry-all-errors --retry-delay 1 http://localhost:8080/health/ready
           docker compose up --force-recreate --wait --wait-timeout 60 backend
-          docker compose exec -T db psql -U yomi -d yomi -tAc "SELECT max(version_id) FROM goose_db_version WHERE is_applied" | grep -x '1'
+          docker compose exec -T db psql -U yomi -d yomi -tAc "SELECT max(version_id) FROM public.goose_db_version WHERE is_applied" | grep -x '1'
+          docker compose exec -T db psql -U yomi -d yomi -tAc "SELECT count(*) FROM pg_tables WHERE tablename = 'goose_db_version' AND schemaname <> 'public'" | grep -x '0'
           docker compose stop backend
           test "$(docker inspect --format '{{.State.ExitCode}}' "$(docker compose ps -aq backend)")" = 0
           docker compose exec -T db psql -U yomi -d yomi -tAc "SELECT count(*) FROM pg_stat_activity WHERE datname = current_database() AND backend_type = 'client backend' AND pid <> pg_backend_pid()" | grep -x '0'
+      - name: Compose failure logs
+        if: failure() && steps.smoke.outcome == 'failure'
+        env:
+          POSTGRES_PASSWORD: ${{ github.run_id }}-${{ github.run_attempt }}-disposable
+        run: docker compose logs --no-color --tail 200 db migrate backend
       - name: Cleanup disposable Compose data
         if: always()
         env:

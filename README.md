@@ -87,7 +87,7 @@ The backend verifies database connectivity before listening, logs structured JSO
 
 ### Migrations and SQL generation
 
-SQL migrations live in `internal/database/migrations` and are embedded in the binary. Add new Goose migration files rather than editing applied ones; rebuild the image after changes. The initial migration creates only the `yomi` namespace, not product tables.
+SQL migrations live in `internal/database/migrations` and are embedded in the binary. Add new Goose migration files rather than editing applied ones; rebuild the image after changes. The initial migration creates only the `yomi` namespace, not product tables. Migration history stays in `public.goose_db_version`, regardless of the connection's search path.
 
 ```sh
 docker compose run --rm migrate
