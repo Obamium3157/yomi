@@ -1,0 +1,5 @@
+.env
+.env.*
+!.env.example
+/yomi
+/yomi.exe

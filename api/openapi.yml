@@ -1,0 +1,105 @@
+openapi: 3.0.3
+info:
+  title: Yomi infrastructure API
+  version: 0.1.0
+  description: Runtime health only. No account or product endpoints are implemented.
+paths:
+  /health/live:
+    get:
+      operationId: getLiveness
+      summary: Check that the HTTP process is alive; never accesses PostgreSQL
+      responses:
+        '200':
+          $ref: '#/components/responses/Healthy'
+        '405':
+          $ref: '#/components/responses/MethodNotAllowed'
+    head:
+      operationId: headLiveness
+      summary: Liveness status and headers without a response body
+      responses:
+        '200':
+          description: Alive
+  /health/ready:
+    get:
+      operationId: getReadiness
+      summary: Execute a bounded PostgreSQL query on each request
+      responses:
+        '200':
+          $ref: '#/components/responses/Healthy'
+        '503':
+          $ref: '#/components/responses/NotReady'
+        '405':
+          $ref: '#/components/responses/MethodNotAllowed'
+    head:
+      operationId: headReadiness
+      summary: Readiness status and headers without a response body
+      responses:
+        '200':
+          description: Ready
+        '503':
+          description: Database unavailable
+components:
+  schemas:
+    Health:
+      type: object
+      additionalProperties: false
+      required:
+        - status
+      properties:
+        status:
+          type: string
+          enum:
+            - ok
+    APIError:
+      type: object
+      additionalProperties: false
+      required:
+        - error
+      properties:
+        error:
+          type: object
+          additionalProperties: false
+          required:
+            - code
+            - message
+          properties:
+            code:
+              type: string
+              enum:
+                - not_ready
+                - not_found
+                - method_not_allowed
+                - internal_error
+            message:
+              type: string
+  responses:
+    Healthy:
+      description: 'Healthy; Cache-Control: no-store'
+      content:
+        application/json:
+          schema:
+            $ref: '#/components/schemas/Health'
+    NotReady:
+      description: PostgreSQL check failed or exceeded DATABASE_TIMEOUT; error.code is not_ready
+      content:
+        application/json:
+          schema:
+            $ref: '#/components/schemas/APIError'
+    MethodNotAllowed:
+      description: Unsupported method; error.code is method_not_allowed
+      headers:
+        Allow:
+          schema:
+            type: string
+            enum:
+              - GET, HEAD
+      content:
+        application/json:
+          schema:
+            $ref: '#/components/schemas/APIError'
+    NotFound:
+      description: Unknown paths return 404 with error.code not_found
+      content:
+        application/json:
+          schema:
+            $ref: '#/components/schemas/APIError'

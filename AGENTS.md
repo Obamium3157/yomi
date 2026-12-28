@@ -2,7 +2,7 @@
 
 ## Read before changing code
 
-Yomi is a personal, Japanese-first, multilingual reading application. The repository currently contains a Go module, specifications, a visual reference, and a frontend skill; application code and build infrastructure are not yet implemented. Do not describe planned features as working functionality.
+Yomi is a personal, Japanese-first, multilingual reading application. The repository contains a Go backend runtime, PostgreSQL development/verification infrastructure, specifications, a visual reference, and coding/frontend skills. Product modules and frontend are not yet implemented. Do not describe planned features as working functionality.
 
 Read the relevant specifications before implementing a feature:
 
@@ -28,6 +28,7 @@ The user's current instructions and agreed scope take precedence over generic sk
 
 ## Implementation conventions
 
+- Read the project-local [coding skill](skills/coding.md) before implementing or reviewing code. Follow its meaningful local decomposition, purity, explicit-effect, and idiomatic Go requirements. Report significant new or changed effect, ownership, transaction, or resource-lifecycle decisions using implementation → alternatives → decision; routine impure functions and local helper extraction do not require individual reports.
 - Follow the stack in [technical decisions](docs/technical-decisions.md#selected-implementation-choices) and module boundaries in [architecture](docs/architecture.md#module-boundaries). Preserve the Go module name `yomi`; avoid interfaces or layers without a concrete purpose.
 - Propagate request contexts and cancellation through backend I/O. Handle and wrap errors with useful internal context; return safe, actionable client errors without leaking SQL, secrets, or stack traces.
 - Use parameterized SQL, explicit migration files, and transactions for family-status changes and other multi-record invariants. Test migrations against a disposable database, never personal data.
@@ -51,6 +52,7 @@ Read [docs/frontend-design.md](docs/frontend-design.md) and the project-local [s
 
 ## Verification and completion
 
+- Before finishing, review the changed diff separately for readability. Follow the relevant local code references in the coding skill; separate setup from execution, registration from implementation, and test scenarios from supporting mechanics. Passing checks and `gofmt` are necessary but not sufficient; a concise summary is not a request for compressed code. Keep this pass within the task's scope and rerun affected checks if code changes.
 - For a bug fix, add a focused regression test demonstrating the failure where feasible. Explain any gap rather than weakening assertions or deleting coverage to make a check pass.
 - Test affected domain logic and failure cases. Add database integration tests for transaction/constraint behavior and browser tests for actual selection, panel transitions, and TBRL; unit tests or screenshots alone do not prove these interactions work.
 - Keep timing-dependent tests deterministic: control clocks/events for visibility, idle periods, deduplication, and weekly boundaries instead of depending on long real-time waits.
@@ -59,3 +61,10 @@ Read [docs/frontend-design.md](docs/frontend-design.md) and the project-local [s
 - Regenerate/type-check contracts and SQL code when their inputs change. When Docker/migrations change, verify the actual configuration, fresh setup, and persistent-data behavior in a safe environment.
 - For documentation-only changes, check local links and consistency; do not present that as application or browser testing. Record concrete runnable commands here when infrastructure exists.
 - Report checks actually run and their outcomes, plus skipped checks and reasons. A successful build, mock, placeholder, or untested visual guess is not proof of an end-to-end feature. Keep the final summary concise and name affected paths.
+
+### Backend verification commands
+
+- `go test ./...`, `go vet ./...`, `go build ./...`; use `go test -race ./...` where supported.
+- `go run github.com/sqlc-dev/sqlc/cmd/sqlc@v1.30.0 generate`; commit regenerated `internal/database/dbsql` files with their SQL inputs.
+- `go run github.com/getkin/kin-openapi/cmd/validate@v0.133.0 api/openapi.yml` validates the initial contract.
+- `docker compose -p yomi-integration -f compose.test.yaml up --abort-on-container-exit --exit-code-from test` runs tests with disposable PostgreSQL; then `docker compose -p yomi-integration -f compose.test.yaml down` removes the test containers. Integration tests skip without `TEST_DATABASE_URL`; see [backend development](docs/backend-development.md).
