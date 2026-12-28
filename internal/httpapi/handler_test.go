@@ -14,87 +14,62 @@ import (
 	"time"
 )
 
+type healthCase struct {
+	name, method, path, code string
+	status                   int
+	unavailable              bool
+	checks                   int
+}
+
 func TestHealthAndErrors(t *testing.T) {
-	for _, test := range []struct {
-		name, method, path, code string
-		status                   int
-		unavailable              bool
-		checks                   int
-	}{
-		{
-			name:        "live independent of database",
-			method:      http.MethodGet,
-			path:        livePath,
-			status:      http.StatusOK,
-			unavailable: true,
-		},
-		{
-			name:   "ready",
-			method: http.MethodGet,
-			path:   readyPath,
-			status: http.StatusOK,
-			checks: 1,
-		},
-		{
-			name:        "unavailable",
-			method:      http.MethodGet,
-			path:        readyPath,
-			status:      http.StatusServiceUnavailable,
-			unavailable: true,
-			checks:      1,
-			code:        "not_ready",
-		},
-		{
-			name:   "unknown",
-			method: http.MethodGet,
-			path:   "/api/future",
-			status: http.StatusNotFound,
-			code:   "not_found",
-		},
-		{
-			name:   "wrong method",
-			method: http.MethodPost,
-			path:   readyPath,
-			status: http.StatusMethodNotAllowed,
-			code:   "method_not_allowed",
-		},
+	for _, test := range []healthCase{
+		{name: "live independent of database", method: http.MethodGet, path: livePath,
+			status: http.StatusOK, unavailable: true},
+		{name: "ready", method: http.MethodGet, path: readyPath,
+			status: http.StatusOK, checks: 1},
+		{name: "unavailable", method: http.MethodGet, path: readyPath,
+			status: http.StatusServiceUnavailable, unavailable: true, checks: 1, code: "not_ready"},
+		{name: "unknown", method: http.MethodGet, path: "/api/future",
+			status: http.StatusNotFound, code: "not_found"},
+		{name: "wrong method", method: http.MethodPost, path: readyPath,
+			status: http.StatusMethodNotAllowed, code: "method_not_allowed"},
 	} {
-		t.Run(test.name, func(t *testing.T) {
-			checks := 0
-			var logs bytes.Buffer
-			handler := NewHandler(func(ctx context.Context) error {
-				checks++
-				if _, ok := ctx.Deadline(); !ok {
-					t.Error("database check has no deadline")
-				}
-				if test.unavailable {
-					return errors.New("postgres://secret-marker")
-				}
-				return nil
-			}, time.Second, slog.New(slog.NewJSONHandler(&logs, nil)))
-			response := httptest.NewRecorder()
-			handler.ServeHTTP(response, httptest.NewRequest(test.method, test.path, nil))
-			if response.Code != test.status || checks != test.checks {
-				t.Fatalf("status=%d checks=%d, want %d/%d", response.Code, checks, test.status, test.checks)
-			}
-			if response.Header().Get("Content-Type") != "application/json" || response.Header().Get("Cache-Control") != "no-store" {
-				t.Fatal("missing JSON/no-store headers")
-			}
-			if test.status == http.StatusMethodNotAllowed && response.Header().Get("Allow") != "GET, HEAD" {
-				t.Fatal("missing allowed methods")
-			}
-			if test.code != "" {
-				var body errorResponse
-				if err := json.Unmarshal(response.Body.Bytes(), &body); err != nil || body.Error.Code != test.code || body.Error.Message == "" {
-					t.Fatalf("unexpected API error: %s", response.Body.String())
-				}
-			} else if response.Body.String() != "{\"status\":\"ok\"}\n" {
-				t.Fatalf("unexpected success: %s", response.Body.String())
-			}
-			if strings.Contains(response.Body.String()+logs.String(), "secret-marker") {
-				t.Fatal("database cause leaked")
-			}
-		})
+		t.Run(test.name, func(t *testing.T) { runHealthCase(t, test) })
+	}
+}
+
+func runHealthCase(t *testing.T, test healthCase) {
+	t.Helper()
+
+	checks := 0
+	var logs bytes.Buffer
+	handler := NewHandler(func(ctx context.Context) error {
+		checks++
+		if _, ok := ctx.Deadline(); !ok {
+			t.Error("database check has no deadline")
+		}
+		if test.unavailable {
+			return errors.New("postgres://secret-marker")
+		}
+		return nil
+	}, time.Second, slog.New(slog.NewJSONHandler(&logs, nil)))
+
+	response := performRequest(t.Context(), handler, test.method, test.path)
+
+	if response.Code != test.status || checks != test.checks {
+		t.Fatalf("status=%d checks=%d, want %d/%d", response.Code, checks, test.status, test.checks)
+	}
+	assertCommonHeaders(t, response)
+	if test.status == http.StatusMethodNotAllowed {
+		assertAllowHeader(t, response)
+	}
+	if test.code != "" {
+		assertErrorBody(t, response, test.code)
+	} else if response.Body.String() != "{\"status\":\"ok\"}\n" {
+		t.Fatalf("unexpected success: %s", response.Body.String())
+	}
+	if strings.Contains(response.Body.String()+logs.String(), "secret-marker") {
+		t.Fatal("database cause leaked")
 	}
 }
 
@@ -105,9 +80,10 @@ func TestReadinessPropagatesCancellation(t *testing.T) {
 	handler := NewHandler(func(ctx context.Context) error {
 		checked = true
 		return ctx.Err()
-	}, time.Second, slog.Default())
-	response := httptest.NewRecorder()
-	handler.ServeHTTP(response, httptest.NewRequest(http.MethodGet, "/health/ready", nil).WithContext(ctx))
+	}, time.Second, quietLogger())
+
+	response := performRequest(ctx, handler, http.MethodGet, readyPath)
+
 	if !checked || response.Code != http.StatusServiceUnavailable {
 		t.Fatal("canceled check did not fail readiness")
 	}
@@ -117,9 +93,10 @@ func TestReadinessTimeout(t *testing.T) {
 	handler := NewHandler(func(ctx context.Context) error {
 		<-ctx.Done()
 		return ctx.Err()
-	}, time.Nanosecond, slog.Default())
-	response := httptest.NewRecorder()
-	handler.ServeHTTP(response, httptest.NewRequest(http.MethodGet, "/health/ready", nil))
+	}, time.Nanosecond, quietLogger())
+
+	response := performRequest(t.Context(), handler, http.MethodGet, readyPath)
+
 	if response.Code != http.StatusServiceUnavailable {
 		t.Fatal("expired check did not fail readiness")
 	}
@@ -135,12 +112,11 @@ func TestReadinessCancelsRunningCheck(t *testing.T) {
 		<-ctx.Done()
 		return ctx.Err()
 	}, time.Second, quietLogger())
-	response := httptest.NewRecorder()
 
+	var response *httptest.ResponseRecorder
 	go func() {
 		defer close(finished)
-		request := httptest.NewRequest(http.MethodGet, readyPath, nil).WithContext(ctx)
-		handler.ServeHTTP(response, request)
+		response = performRequest(ctx, handler, http.MethodGet, readyPath)
 	}()
 	t.Cleanup(func() {
 		cancel()
@@ -158,6 +134,7 @@ func TestReadinessCancelsRunningCheck(t *testing.T) {
 	}
 	cancel()
 	waitForHTTP(t, finished)
+
 	if !errors.Is(checkContext.Err(), context.Canceled) || response.Code != http.StatusServiceUnavailable {
 		t.Fatalf("running check did not receive request cancellation: err=%v status=%d", checkContext.Err(), response.Code)
 	}
@@ -171,15 +148,8 @@ func TestReadinessDeadline(t *testing.T) {
 		timeout        time.Duration
 		parentDeadline bool
 	}{
-		{
-			name:    "configured timeout",
-			timeout: timeout,
-		},
-		{
-			name:           "earlier parent deadline",
-			timeout:        2 * time.Minute,
-			parentDeadline: true,
-		},
+		{name: "configured timeout", timeout: timeout},
+		{name: "earlier parent deadline", timeout: 2 * time.Minute, parentDeadline: true},
 	} {
 		t.Run(test.name, func(t *testing.T) {
 			ctx, cancel := context.WithDeadline(t.Context(), parentDeadline)
@@ -190,10 +160,9 @@ func TestReadinessDeadline(t *testing.T) {
 				deadline, hasDeadline = ctx.Deadline()
 				return nil
 			}, test.timeout, quietLogger())
-			response := httptest.NewRecorder()
 
 			before := time.Now()
-			handler.ServeHTTP(response, httptest.NewRequest(http.MethodGet, readyPath, nil).WithContext(ctx))
+			performRequest(ctx, handler, http.MethodGet, readyPath)
 			after := time.Now()
 
 			if !hasDeadline {
@@ -224,8 +193,7 @@ func TestReadinessChecksEachRequest(t *testing.T) {
 	}, time.Second, quietLogger())
 
 	for index, status := range []int{http.StatusOK, http.StatusServiceUnavailable, http.StatusOK} {
-		response := httptest.NewRecorder()
-		handler.ServeHTTP(response, httptest.NewRequest(http.MethodGet, readyPath, nil))
+		response := performRequest(t.Context(), handler, http.MethodGet, readyPath)
 		if response.Code != status || checks != index+1 {
 			t.Fatalf("request %d: status=%d checks=%d, want %d/%d", index, response.Code, checks, status, index+1)
 		}
@@ -237,19 +205,20 @@ func TestHealthRejectsUnsupportedMethods(t *testing.T) {
 		t.Error("unsupported method accessed database")
 		return nil
 	}, time.Second, quietLogger())
+	methods := []string{
+		http.MethodPost, http.MethodPut, http.MethodPatch, http.MethodDelete,
+		http.MethodOptions, http.MethodTrace, http.MethodConnect,
+	}
 
 	for _, path := range []string{livePath, readyPath} {
-		for _, method := range []string{http.MethodPost, http.MethodPut, http.MethodPatch, http.MethodDelete, http.MethodOptions, http.MethodTrace, http.MethodConnect} {
+		for _, method := range methods {
 			t.Run(method+" "+path, func(t *testing.T) {
-				response := httptest.NewRecorder()
-				handler.ServeHTTP(response, httptest.NewRequest(method, path, nil))
-				if response.Code != http.StatusMethodNotAllowed || response.Header().Get("Allow") != "GET, HEAD" {
-					t.Fatalf("status=%d allow=%q", response.Code, response.Header().Get("Allow"))
+				response := performRequest(t.Context(), handler, method, path)
+				if response.Code != http.StatusMethodNotAllowed {
+					t.Fatalf("status=%d", response.Code)
 				}
-				var body errorResponse
-				if err := json.Unmarshal(response.Body.Bytes(), &body); err != nil || body.Error.Code != "method_not_allowed" {
-					t.Fatalf("unexpected method error: %s", response.Body.String())
-				}
+				assertAllowHeader(t, response)
+				assertErrorBody(t, response, "method_not_allowed")
 			})
 		}
 	}
@@ -274,12 +243,37 @@ func TestWriteJSONSerializationFailure(t *testing.T) {
 	response := httptest.NewRecorder()
 	writeJSON(response, http.StatusOK, make(chan string), quietLogger())
 
-	var body errorResponse
-	if err := json.Unmarshal(response.Body.Bytes(), &body); err != nil {
-		t.Fatalf("serialization fallback is not JSON: %v", err)
+	if response.Code != http.StatusInternalServerError {
+		t.Fatalf("serialization failure status=%d", response.Code)
 	}
-	if response.Code != http.StatusInternalServerError || body.Error.Code != "internal_error" {
-		t.Fatalf("serialization failure did not produce safe JSON: status=%d body=%s", response.Code, response.Body.String())
+	assertErrorBody(t, response, "internal_error")
+}
+
+func performRequest(ctx context.Context, handler http.Handler, method, path string) *httptest.ResponseRecorder {
+	response := httptest.NewRecorder()
+	handler.ServeHTTP(response, httptest.NewRequest(method, path, nil).WithContext(ctx))
+	return response
+}
+
+func assertCommonHeaders(t *testing.T, response *httptest.ResponseRecorder) {
+	t.Helper()
+	if response.Header().Get("Content-Type") != "application/json" || response.Header().Get("Cache-Control") != "no-store" {
+		t.Fatal("missing JSON/no-store headers")
+	}
+}
+
+func assertAllowHeader(t *testing.T, response *httptest.ResponseRecorder) {
+	t.Helper()
+	if allow := response.Header().Get("Allow"); allow != "GET, HEAD" {
+		t.Fatalf("missing allowed methods: allow=%q", allow)
+	}
+}
+
+func assertErrorBody(t *testing.T, response *httptest.ResponseRecorder, code string) {
+	t.Helper()
+	var body errorResponse
+	if err := json.Unmarshal(response.Body.Bytes(), &body); err != nil || body.Error.Code != code || body.Error.Message == "" {
+		t.Fatalf("unexpected API error: %s", response.Body.String())
 	}
 }
 
