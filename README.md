@@ -25,6 +25,8 @@ See [technical decisions](docs/technical-decisions.md) for versions, rationale, 
 
 ## Documentation
 
+- [Backend development and deployment details](docs/backend-development.md)
+- [OpenAPI contract](api/openapi.yml)
 - [Requirements and MVP scope](docs/requirements.md)
 - [Architecture](docs/architecture.md)
 - [Domain model](docs/domain-model.md)
@@ -47,6 +49,78 @@ Prerequisite: Docker Engine with Compose v2 (Linux containers; on Windows, start
 docker compose up --build --wait --wait-timeout 180 backend
 ```
 
-This builds the backend, starts PostgreSQL, applies migrations, and waits for readiness. Check `http://localhost:8080/health/live` and `http://localhost:8080/health/ready`. There is no UI yet. PostgreSQL is not exposed on the host; HTTP binds only to loopback.
+This builds the backend, starts PostgreSQL 17, applies migrations, and waits for readiness. There is no UI yet. PostgreSQL is not exposed on the host; HTTP binds only to loopback. Authentication is not implemented, so do not expose this environment publicly.
 
-`docker compose down` stops the environment without deleting database data. See [backend development](docs/backend-development.md) for configuration, migrations, tests, production-image usage, and recovery limitations.
+- `http://localhost:8080/health/live`: process liveness, independent of PostgreSQL.
+- `http://localhost:8080/health/ready`: database connectivity; returns 503 during an outage, not a schema-compatibility check.
+
+```sh
+docker compose logs backend migrate
+docker compose down
+```
+
+`down` preserves database data in the named volume. **Do not add `--volumes` if you want to keep it.** Changing `.env` does not update the password of an existing database role.
+
+## Backend development
+
+### Configuration and native startup
+
+Native development requires Go 1.27 and an accessible PostgreSQL server. Set environment variables before running the backend; the native executable does not load `.env`.
+
+| Variable | Default | Purpose |
+|---|---|---|
+| `DATABASE_URL` | required | PostgreSQL URL with host and database name |
+| `PGPASSWORD` | optional | Password supplied separately from the URL; used by Compose |
+| `HTTP_ADDR` | `:8080` | HTTP listen address |
+| `LOG_LEVEL` | `info` | `debug`, `info`, `warn`, or `error` |
+| `DATABASE_TIMEOUT` | `3s` | Startup connection and readiness deadline |
+| `SHUTDOWN_TIMEOUT` | `10s` | HTTP request drain deadline |
+
+Both timeouts must be positive Go durations no greater than `1m`. With database settings exported:
+
+```sh
+go run ./cmd/yomi migrate up
+go run ./cmd/yomi
+```
+
+The backend verifies database connectivity before listening, logs structured JSON, and drains requests on SIGINT/SIGTERM before closing the pool. The server does not apply migrations automatically; Compose runs a separate migration service first.
+
+### Migrations and SQL generation
+
+SQL migrations live in `internal/database/migrations` and are embedded in the binary. Add new Goose migration files rather than editing applied ones; rebuild the image after changes. The initial migration creates only the `yomi` namespace, not product tables.
+
+```sh
+docker compose run --rm migrate
+go run github.com/sqlc-dev/sqlc/cmd/sqlc@v1.30.0 generate
+```
+
+Keep generated `internal/database/dbsql` files with their SQL inputs. `go run ./cmd/yomi migrate down` reverses one migration and may destroy data; use it only after reviewing the consequences, preferably on a disposable database.
+
+### Verification
+
+```sh
+go test ./...
+go test -race ./...
+go vet ./...
+go build ./...
+go run github.com/getkin/kin-openapi/cmd/validate@v0.133.0 api/openapi.yml
+```
+
+Format changed Go files with `gofmt`. PostgreSQL integration tests **skip** unless `TEST_DATABASE_URL` is set. Run the full suite against an isolated, disposable database with:
+
+```sh
+docker compose -p yomi-integration -f compose.test.yaml up --abort-on-container-exit --exit-code-from test
+docker compose -p yomi-integration -f compose.test.yaml down
+```
+
+This test environment does not use the development data volume. Alternatively, point `TEST_DATABASE_URL` at a disposable server's admin database with `CREATEDB` privileges—never personal data. Tests create and clean up separate databases. [CI](.github/workflows/backend.yml) also checks generation drift, image startup, database outage/recovery, persistence, and shutdown.
+
+### Backend image
+
+```sh
+docker build -t yomi-backend:local .
+```
+
+The image runs a static Go executable as a non-root user on Debian slim. Production deployment still requires database credentials/storage, TLS and network isolation, and explicit migration execution; the development Compose setup is not production hardening.
+
+See [backend development](docs/backend-development.md) for detailed contracts, operational caveats, and shutdown/recovery limitations.
