@@ -4,21 +4,29 @@
 
 Implemented runtime infrastructure only: configuration, JSON logs, health/error API, pool lifecycle, embedded Goose migrations, sqlc, production image, Compose, OpenAPI, CI, and disposable integration fixtures. No product tables, account setup, or frontend were added. Existing uncommitted pgx/Goose module changes were retained and normalized using `go mod tidy`.
 
-Local verification: `go test ./...`, `go test -race ./...`, `go vet ./...`, `go build ./...`, sqlc generation, OpenAPI validation, and both Compose configuration validations passed. PostgreSQL integration tests skipped because `TEST_DATABASE_URL` was unset. Docker's Linux engine was unavailable; actual image builds, fresh container startup, migrations/connectivity, container persistence/replacement, and database outage/recovery checks could not be exercised locally. CI defines those checks; their results must be reviewed before considering the issue fully verified.
+Initial implementation verification (historical): `go test ./...`, `go test -race ./...`, `go vet ./...`, `go build ./...`, sqlc generation, OpenAPI validation, and both Compose configuration validations passed. PostgreSQL integration tests skipped because `TEST_DATABASE_URL` was unset. Docker's Linux engine was unavailable at that time, so container and database behavior was not verified in that initial run.
+
+Follow-up correction verification: unit tests, vet, build, formatting, dependency drift (`go mod tidy -diff`), sqlc v1.30.0 `diff`, OpenAPI validation, and Compose configuration checks passed. Race-enabled tests passed both natively on Windows against a disposable database and in the standalone Linux/PostgreSQL test environment, including the new migration SQLSTATE regression. The production image built and passed fresh startup, database outage/recovery, container recreation with sentinel/history preservation, and clean shutdown with no remaining application sessions. An initial fresh-start failure exposed the Unix-socket bootstrap health race; the corrected TCP probe rejects an isolated Unix-only server and accepts the subsequent TCP server. Smoke tests used isolated project/image names and host ports 15432/18080 to preserve the existing development database; the original 5432/8080 loopback mappings were checked from rendered Compose configuration. Workflow validation passed with `go run github.com/rhysd/actionlint/cmd/actionlint@v1.7.7 -shellcheck= -pyflakes= .github/workflows/backend.yml`; ShellCheck/Pyflakes and GitHub-hosted CI were not run.
 
 ## Required implementation → alternatives → decision report
 
 ### Executable boundary — `main`, `run`
 
-- **Implementation:** reads arguments/environment, configures stdout JSON logging, owns signal registration/cancellation, invokes the runtime or migrator, and exits only after cleanup. Logs only validated configuration messages or fixed operational diagnostics, never raw driver causes.
+- **Implementation:** reads arguments/environment, configures stdout JSON logging, owns signal registration/cancellation, invokes the runtime or migrator, and exits only after cleanup. Logs validated configuration messages and safe operational diagnostics, never raw driver causes. Database startup, migration, and readiness failures include typed `error_kind` classifications and validated SQLSTATE codes through the pure `database.ErrorAttributes` helper.
 - **Alternatives:** read environment throughout packages (harder to test and can drift), or introduce a CLI/DI framework (additional dependency and indirect lifecycle ownership for two commands).
-- **Decision:** keep effects at the executable boundary and pass typed settings/context/logger; library operations return errors and never exit. Safe messages deliberately sacrifice raw driver detail to prevent connection/SQL/credential leaks.
+- **Decision:** keep effects at the executable boundary and pass typed settings/context/logger; library operations return errors and never exit. Compared with raw-error logging or blanket fixed messages, typed classification preserves actionable failure categories without exposing connection/SQL/credential details. Original error chains and resource ownership remain unchanged.
 
 ### Configuration — `config.Load`
 
 - **Implementation:** snapshots supported environment keys and calls pure `config.Parse`; no shared configuration state is mutated.
 - **Alternatives:** have Parse call `os.Getenv`, or make the executable duplicate key enumeration.
 - **Decision:** one explicit environment adapter keeps validation deterministic and testable without distributing the accepted key list. PostgreSQL's own standard environment handling remains at its driver boundary.
+
+### PostgreSQL startup gate — Compose and CI health checks
+
+- **Implementation:** `pg_isready -h 127.0.0.1` gates dependent services on the TCP listener. Compose's database/HTTP host mappings remain `127.0.0.1:5432` and `127.0.0.1:8080`; CI's separate integration-test service uses a dynamic host port to avoid competing for 5432.
+- **Alternatives:** the default Unix-socket probe can accept PostgreSQL's temporary bootstrap server before TCP exists; a fixed startup delay depends on host speed and does not establish availability.
+- **Decision:** probe the transport consumers actually use and retain Compose's existing dependency ordering. A fresh-start failure reproduced the bootstrap race, and an isolated Unix-only/TCP probe verifies the distinction. No application resource ownership or migration transaction boundaries change.
 
 ### Database boundaries — `database.Open`, `database.Migrate`, `database.migrate`
 

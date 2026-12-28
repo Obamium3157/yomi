@@ -58,7 +58,10 @@ func runMigration(ctx context.Context, databaseURL, direction string, logger *sl
 	defer cancel()
 
 	if err := database.Migrate(ctx, databaseURL, direction); err != nil {
-		logger.Error("migration failed; check database connectivity, privileges, and migration compatibility (driver details withheld)")
+		logger.LogAttrs(ctx, slog.LevelError,
+			"migration failed; check DATABASE_URL, PostgreSQL environment settings (PG*), connectivity, privileges, and migration compatibility (driver details withheld)",
+			database.ErrorAttributes(err)...,
+		)
 		return 1
 	}
 

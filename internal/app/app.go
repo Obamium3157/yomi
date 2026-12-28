@@ -21,7 +21,10 @@ import (
 func Run(ctx context.Context, cfg config.Config, logger *slog.Logger) error {
 	pool, err := database.Open(ctx, cfg.DatabaseURL, cfg.DatabaseTimeout)
 	if err != nil {
-		logger.Error("database startup failed; check DATABASE_URL, credentials, TLS settings, and PostgreSQL availability")
+		logger.LogAttrs(ctx, slog.LevelError,
+			"database startup failed; check DATABASE_URL, PostgreSQL environment settings (PG*), credentials, TLS, and PostgreSQL availability",
+			database.ErrorAttributes(err)...,
+		)
 		return err
 	}
 	defer pool.Close()

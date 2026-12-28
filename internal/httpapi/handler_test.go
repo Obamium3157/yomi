@@ -12,6 +12,8 @@ import (
 	"strings"
 	"testing"
 	"time"
+
+	"github.com/jackc/pgx/v5/pgconn"
 )
 
 type healthCase struct {
@@ -99,6 +101,66 @@ func TestReadinessTimeout(t *testing.T) {
 
 	if response.Code != http.StatusServiceUnavailable {
 		t.Fatal("expired check did not fail readiness")
+	}
+}
+
+func TestReadinessLogsSafeFailureClassification(t *testing.T) {
+	for _, test := range []struct {
+		name     string
+		err      error
+		kind     string
+		sqlstate string
+	}{
+		{
+			name: "canceled request",
+			err:  context.Canceled,
+			kind: "canceled",
+		},
+		{
+			name: "expired query",
+			err:  context.DeadlineExceeded,
+			kind: "timeout",
+		},
+		{
+			name: "server error",
+			err: &pgconn.PgError{
+				Code:    "42501",
+				Message: "secret-marker",
+				Detail:  "secret-marker",
+			},
+			kind:     "postgres",
+			sqlstate: "42501",
+		},
+	} {
+		t.Run(test.name, func(t *testing.T) {
+			var logs bytes.Buffer
+			handler := NewHandler(func(context.Context) error {
+				return test.err
+			}, time.Second, slog.New(slog.NewJSONHandler(&logs, nil)))
+
+			response := performRequest(t.Context(), handler, http.MethodGet, readyPath)
+
+			if response.Code != http.StatusServiceUnavailable {
+				t.Fatalf("readiness status=%d", response.Code)
+			}
+			assertErrorBody(t, response, "not_ready")
+			var entry struct {
+				Kind     string `json:"error_kind"`
+				SQLState string `json:"sqlstate"`
+			}
+			if err := json.Unmarshal(logs.Bytes(), &entry); err != nil {
+				t.Fatal(err)
+			}
+			if entry.Kind != test.kind || entry.SQLState != test.sqlstate {
+				t.Fatalf("missing failure classification: %s", logs.String())
+			}
+			if strings.Contains(logs.String()+response.Body.String(), "secret-marker") {
+				t.Fatal("readiness exposed raw error details")
+			}
+			if response.Body.String() != "{\"error\":{\"code\":\"not_ready\",\"message\":\"Database unavailable; retry shortly.\"}}\n" {
+				t.Fatalf("internal diagnostics changed the API response: %s", response.Body.String())
+			}
+		})
 	}
 }
 

@@ -49,7 +49,7 @@ Prerequisite: Docker Engine with Compose v2 (Linux containers; on Windows, start
 docker compose up --build --wait --wait-timeout 180 backend
 ```
 
-This builds the backend, starts PostgreSQL 17, applies migrations, and waits for readiness. There is no UI yet. PostgreSQL is not exposed on the host; HTTP binds only to loopback. Authentication is not implemented, so do not expose this environment publicly.
+This builds the backend, starts PostgreSQL 17, applies migrations, and waits for readiness. There is no UI yet. PostgreSQL binds to host loopback at `127.0.0.1:5432`; HTTP binds to `127.0.0.1:8080`. Both host ports must be available; if another local service uses either port, stop that service or use a local Compose override for the conflicting mapping. Authentication is not implemented for HTTP, so do not expose this environment publicly.
 
 - `http://localhost:8080/health/live`: process liveness, independent of PostgreSQL.
 - `http://localhost:8080/health/ready`: database connectivity; returns 503 during an outage, not a schema-compatibility check.
@@ -66,6 +66,8 @@ docker compose down
 ### Configuration and native startup
 
 Native development requires Go 1.27 and an accessible PostgreSQL server. Set environment variables before running the backend; the native executable does not load `.env`.
+
+To use Compose's database, run `docker compose up --wait db`, set `DATABASE_URL=postgres://yomi@127.0.0.1:5432/yomi?sslmode=disable`, and set `PGPASSWORD` to the password from your `.env`. Use the host address for native Go processes; `db:5432` is only for containers. Stop the containerized backend before starting native Go on the default HTTP port. Alternatively, use your own development PostgreSQL server.
 
 | Variable | Default | Purpose |
 |---|---|---|
@@ -84,6 +86,8 @@ go run ./cmd/yomi
 ```
 
 The backend verifies database connectivity before listening, logs structured JSON, and drains requests on SIGINT/SIGTERM before closing the pool. The server does not apply migrations automatically; Compose runs a separate migration service first.
+
+Database failure logs include a safe `error_kind` (for example `invalid_configuration`, `timeout`, or `connection_refused`) and a validated `sqlstate` for PostgreSQL errors. Invalid driver options are distinct from connectivity failures; raw driver messages, SQL, and credentials remain excluded.
 
 ### Migrations and SQL generation
 

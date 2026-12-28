@@ -6,6 +6,8 @@ import (
 	"log/slog"
 	"net/http"
 	"time"
+
+	"yomi/internal/database"
 )
 
 const (
@@ -33,7 +35,8 @@ type handler struct {
 }
 
 // NewHandler creates the infrastructure API. check must honor its context.
-// Database causes and request content are deliberately excluded from logs/responses.
+// Logs include safe database failure classifications, never raw causes or request
+// content. Responses deliberately exclude internal diagnostics.
 func NewHandler(check func(context.Context) error, timeout time.Duration, logger *slog.Logger) http.Handler {
 	h := &handler{
 		check:   check,
@@ -63,7 +66,7 @@ func (h *handler) ready(w http.ResponseWriter, r *http.Request) {
 	defer cancel()
 
 	if err := h.check(ctx); err != nil {
-		h.logger.Warn("database readiness check failed")
+		h.logger.LogAttrs(r.Context(), slog.LevelWarn, "database readiness check failed", database.ErrorAttributes(err)...)
 		h.writeError(w, http.StatusServiceUnavailable, "not_ready", "Database unavailable; retry shortly.")
 		return
 	}
